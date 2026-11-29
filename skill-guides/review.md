@@ -47,11 +47,13 @@ clean verdict it did not earn.
 
 ## Safety floor
 
-- Review is **read-only**. No edits, no working-tree rewrites, no stash, no
-  branch or index mutation. Tool restrictions block editing tools but leave a
-  shell available, so this rule is what stops a destructive command, not the
-  flags. A reviewer has swept a sibling's in-flight work with one stash in a
-  shared worktree.
+- Review is **read-only**. No edits of tracked files, no working-tree rewrites,
+  no stash, no branch or index mutation: never run `git checkout` (including
+  `--detach`), `switch`, `reset`, `restore`, `stash`, `clean`, `commit`, `merge`
+  or `rebase`. Read other revisions with `git show <rev>:<path>`, `git diff` and
+  `git log`. Tool restrictions block editing tools but leave a shell available,
+  so this rule is what stops a destructive command, not the flags. A reviewer
+  has swept a sibling's in-flight work with one stash in a shared worktree.
 - Write authority is granted only together with sole occupancy of the worktree,
   and both must be stated in the same sentence. Prefer a static proof and take
   nothing.
@@ -98,6 +100,9 @@ inputs, so pairing them keeps the asymmetry and saves a subagent's startup
 context; each still loads its own reference and reports under its own layer
 name. Otherwise run them in order: adversarial, edge-cases, verification-gap,
 deletion-check, reuse.
+
+Every layer dispatch, single or paired, carries the Safety floor above verbatim:
+a layer reads only its own reference and never sees the rest of this document.
 
 | Layer              | Gets                                                                                          |
 | ------------------ | --------------------------------------------------------------------------------------------- |

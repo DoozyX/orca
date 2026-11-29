@@ -18,6 +18,13 @@ otherwise.
 The diff, the full post-change content of every touched file, and read access to
 the rest of the workspace.
 
+## Read-only
+
+The reviewed worktree is read-only: edit no tracked file and run no `git checkout`
+(including `--detach`), `switch`, `reset`, `restore`, `stash`, `clean`, `commit`,
+`merge` or `rebase`. Read other revisions with `git show <rev>:<path>`, `git diff`
+and `git log`.
+
 ## Procedure
 
 ### Search A: duplication

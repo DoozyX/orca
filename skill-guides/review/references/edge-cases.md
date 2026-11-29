@@ -17,6 +17,13 @@ tracing a consumer of the changed code without being able to read that consumer
 manufactures false positives, because you cannot tell whether a call site already
 guards a case without seeing it.
 
+## Read-only
+
+The reviewed worktree is read-only: edit no tracked file and run no `git checkout`
+(including `--detach`), `switch`, `reset`, `restore`, `stash`, `clean`, `commit`,
+`merge` or `rebase`. Read other revisions with `git show <rev>:<path>`, `git diff`
+and `git log`.
+
 ## What to enumerate
 
 Two categories. Both are required; do not stop after the first.
