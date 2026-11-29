@@ -48,7 +48,7 @@ clean verdict it did not earn.
 ## Safety floor
 
 - Review is **read-only**. No edits of tracked files, no working-tree rewrites,
-  no stash, no branch or index mutation: never run `git checkout` (including
+  no stash, no branch or index mutation, such as `git checkout` (including
   `--detach`), `switch`, `reset`, `restore`, `stash`, `clean`, `commit`, `merge`
   or `rebase`. Read other revisions with `git show <rev>:<path>`, `git diff` and
   `git log`. Tool restrictions block editing tools but leave a shell available,
