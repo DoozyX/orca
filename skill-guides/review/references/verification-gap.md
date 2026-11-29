@@ -16,6 +16,18 @@ read access to the rest of the workspace. Tracing consumers without that access
 manufactures false positives, so this layer is never run diff-only the way the
 adversarial layer is.
 
+## Read-only
+
+The reviewed worktree is read-only: edit no tracked file and run no git command
+that changes the working tree, index, refs or branches, such as `git checkout`
+(including `--detach`), `switch`, `reset`, `restore`, `stash`, `clean`, `commit`,
+`merge` or `rebase`. The one exception is a dispatch that grants write authority
+together with sole occupancy of the worktree. Read other revisions with
+`git show <rev>:<path>`, `git diff` and `git log`.
+
+The demonstration mutation in step 3 is named in the report, never applied to
+the tree.
+
 ## Step 1 — cheap triage first
 
 Before tracing anything, check whether the whole change falls into a class that
