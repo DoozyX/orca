@@ -66,6 +66,8 @@ function buildBinary() {
     }
     return path.join(binDirectory, 'orca-computer-use-macos')
   })
+  // Replace SwiftPM's .build/release symlink with a real directory so CI caches archive the universal outputs.
+  rmSync(path.dirname(binaryPath), { recursive: true, force: true })
   mkdirSync(path.dirname(binaryPath), { recursive: true })
   if (builtBinaries.length === 1) {
     copyFileSync(builtBinaries[0], binaryPath)

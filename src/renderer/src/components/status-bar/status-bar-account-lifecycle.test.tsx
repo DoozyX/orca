@@ -48,7 +48,10 @@ vi.mock('@/runtime/provider-accounts/ownership/use-active-account-owner', () => 
     wslHostDistro: null
   })
 }))
-vi.mock('@/lib/keyboard/useShortcutLabel', () => ({ useShortcutLabel: () => '' }))
+vi.mock('@/lib/keyboard/useShortcutLabel', () => ({
+  useShortcutLabel: () => '',
+  useOptionalShortcutLabel: () => ''
+}))
 vi.mock('../../store/workspaces/floating/floating-workspace-unread-selector', () => ({
   selectFloatingWorkspaceHasUnread: () => false
 }))

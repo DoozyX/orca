@@ -17,7 +17,7 @@ import { AccountUsageDetailsMenu } from './AccountUsageDetailsMenu'
 import { entryRateLimits } from './account-usage-entry'
 import { isUsageUrgent } from './usage/StatusBarProviderSegment'
 import { UsageOverflowChip } from './usage/usage-overflow-chip'
-import { getUsageErrorAlertLabel } from './usage/UsageErrorAlert'
+import { getUsageChipDescription } from './usage/UsageErrorAlert'
 import {
   USAGE_ROW_LEVELS,
   chooseUsageRowLayout,
@@ -89,7 +89,7 @@ export function StatusBarUsageArea({
   // Why: chips show errors as bare alerts, so the menu button carries their messages for keyboard users.
   const alertDescriptionId = useId()
   const alertDescription = usageEntries
-    .map((entry) => getUsageErrorAlertLabel(entryRateLimits(entry), t))
+    .map((entry) => getUsageChipDescription(entryRateLimits(entry), t))
     .filter(Boolean)
     .join('. ')
   // Why the setting, not usageMode: the measured gap and label must not depend on the layout choice.
