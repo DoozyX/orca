@@ -117,13 +117,33 @@ export function parseLedger(budgetText: string): ParsedLedger {
     result.rows.push(row)
   }
   result.end = index
-  // Why: a blank line inside the table silently drops every later row from the counts.
-  for (; index < lines.length && !lines[index].trim().startsWith('#'); index++) {
-    if (lines[index].trim().startsWith('|')) {
-      result.errors.push(
-        `${LEDGER_PATH}:${index + 1}: ledger row after a break in the table is not counted`
-      )
+  // Why: a break in the table silently drops every later ledger row from the counts.
+  let ignored = 0
+  let firstIgnored = -1
+  let afterHeading = false
+  for (; index < lines.length; index++) {
+    const line = lines[index].trim()
+    if (line.startsWith('#')) {
+      afterHeading = true
     }
+    if (!line.startsWith('|')) {
+      continue
+    }
+    const cells = splitRow(line)
+    if (cells.every((cell) => /^:?-+:?$/.test(cell))) {
+      continue
+    }
+    if (!afterHeading || REVIEW_KINDS.has(cells[1]) || FIX_KINDS.has(cells[1])) {
+      ignored++
+      if (firstIgnored === -1) {
+        firstIgnored = index
+      }
+    }
+  }
+  if (ignored > 0) {
+    result.errors.push(
+      `${LEDGER_PATH}:${firstIgnored + 1}: ${ignored} ledger row(s) after a break in the table are not counted; keep the table contiguous`
+    )
   }
   return result
 }
