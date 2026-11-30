@@ -141,17 +141,28 @@ backup_databases() {
 import glob, os, shutil, sqlite3, sys
 src, dst = sys.argv[1:3]
 dbs = sorted(set(glob.glob(f"{src}/*.db") + glob.glob(f"{src}/*/*.db") + glob.glob(f"{src}/*.sqlite") + glob.glob(f"{src}/*/*.sqlite")))
+raw = []
 for path in dbs:
     out = os.path.join(dst, os.path.relpath(path, src))
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    source = sqlite3.connect(path)
+    source = sqlite3.connect(path, timeout=10)
+    try:
+        source.execute("select count(*) from sqlite_master").fetchone()
+    except sqlite3.OperationalError:
+        # Chromium databases stay exclusively locked by the running app; Connection.backup retries a lock forever.
+        source.close()
+        for suffix in ("", "-journal", "-wal"):
+            if os.path.exists(path + suffix):
+                shutil.copy2(path + suffix, out + suffix)
+        raw.append(os.path.relpath(path, src))
+        continue
     target = sqlite3.connect(out)
     source.backup(target)
     target.close()
     source.close()
 for path in glob.glob(f"{src}/*.json"):
     shutil.copy2(path, dst)
-print(f"backed up {len(dbs)} databases to {dst}")
+print(f"backed up {len(dbs)} databases to {dst}; copied locked files as-is: {', '.join(raw) or 'none'}")
 PY
   # The copies include the E2EE keypair and session data.
   chmod -R go-rwx "$BACKUPS"
