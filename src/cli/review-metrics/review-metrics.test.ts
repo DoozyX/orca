@@ -101,6 +101,7 @@ describe('review-metrics', () => {
       [
         table,
         '| solo | review-round | 2 | - | b | h | r | d | clean | - |',
+        '|---|---|---|',
         '',
         '## Pre-review rework',
         '| unit | rework# | reason |',
