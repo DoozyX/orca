@@ -6,11 +6,9 @@ const electronBuilderConfig = require('../../../electron-builder.config.cjs')
 
 const MUTABLE_BUILD_ENV = [
   'ORCA_MAC_HOURLY',
-  'ORCA_MAC_DAILY',
   'ORCA_MAC_ADHOC',
   'ORCA_MAC_RELEASE',
   'ORCA_HOURLY_BUILD_VERSION',
-  'ORCA_DAILY_BUILD_VERSION',
   'ORCA_ADHOC_BUILD_VERSION',
   'ORCA_LOCAL_BUILD_VERSION'
 ]
@@ -40,7 +38,6 @@ function withEnv(env, assert) {
 }
 
 const withHourlyEnv = (assert) => withEnv({ ORCA_MAC_HOURLY: '1' }, assert)
-const withDailyEnv = (assert) => withEnv({ ORCA_MAC_DAILY: '1' }, assert)
 const withAdhocEnv = (assert) => withEnv({ ORCA_MAC_ADHOC: '1' }, assert)
 
 describe('electron-builder mac channel config', () => {
@@ -69,12 +66,7 @@ describe('electron-builder mac channel config', () => {
     withEnv({}, (config) => {
       expect(config.mac.timestamp).toBe('none')
     })
-    for (const channel of [
-      'ORCA_MAC_RELEASE',
-      'ORCA_MAC_HOURLY',
-      'ORCA_MAC_DAILY',
-      'ORCA_MAC_ADHOC'
-    ]) {
+    for (const channel of ['ORCA_MAC_RELEASE', 'ORCA_MAC_HOURLY', 'ORCA_MAC_ADHOC']) {
       withEnv({ [channel]: '1' }, (config) => {
         expect(config.mac.timestamp).toBeUndefined()
       })
@@ -117,25 +109,6 @@ describe('electron-builder mac channel config', () => {
       { ORCA_MAC_ADHOC: '1', ORCA_ADHOC_BUILD_VERSION: '1.4.160-adhoc.20260728140533' },
       (config) => {
         expect(config.extraMetadata).toEqual({ version: '1.4.160-adhoc.20260728140533' })
-      }
-    )
-  })
-
-  it('builds daily artifacts with the release identity and its own repo', () => {
-    withDailyEnv((config) => {
-      expect(config.appId).toBe('com.stablyai.orca')
-      expect(config.mac.hardenedRuntime).toBe(true)
-      expect(config.mac.notarize).toBe(true)
-      expect(config.forceCodeSigning).toBe(true)
-      expect(config.publish).toMatchObject({ repo: 'orca-daily', releaseType: 'prerelease' })
-    })
-  })
-
-  it('stamps daily packages with the daily version', () => {
-    withEnv(
-      { ORCA_MAC_DAILY: '1', ORCA_DAILY_BUILD_VERSION: '1.4.160-daily.202607281300' },
-      (config) => {
-        expect(config.extraMetadata).toEqual({ version: '1.4.160-daily.202607281300' })
       }
     )
   })

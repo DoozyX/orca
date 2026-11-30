@@ -74,6 +74,7 @@ function buildBinary() {
   } else {
     run('lipo', ['-create', ...builtBinaries, '-output', binaryPath])
   }
+  run('strip', ['-x', binaryPath])
 }
 
 function createHelperApp() {

@@ -12,6 +12,7 @@ import { providerPrimaryMaxUsed, usedSections } from './usage-headline-sections'
 import { UsageDisplayToggle } from './usage-meter'
 import { UsageRow } from './UsageRosterRow'
 import { entryRateLimits, providerUsageEntry, type AccountUsageEntry } from '../account-usage-entry'
+import { AntigravityUsageNoticeRow } from './AntigravityUsageNoticeRow'
 
 type ProviderId = ProviderRateLimits['provider']
 const EMPTY_PROVIDERS: ProviderRateLimits[] = []
@@ -49,6 +50,7 @@ export function UsageRosterPanel({
   onManageAccounts,
   onUsageDetails,
   actionsAvailable = true,
+  showAntigravityNotice = false,
   renderRow
 }: {
   providers?: ProviderRateLimits[]
@@ -64,6 +66,8 @@ export function UsageRosterPanel({
   onManageAccounts: () => void
   actionsAvailable?: boolean
   onUsageDetails: () => void
+  // Why separate from providers: Antigravity has no reading, so it must stay out of sorting and chips.
+  showAntigravityNotice?: boolean
   // Return null to use the default row instead of a host-supplied detail/account wrapper.
   renderRow?: (
     p: ProviderRateLimits,
@@ -182,6 +186,7 @@ export function UsageRosterPanel({
             </DropdownMenuItem>
           )
         })}
+        {showAntigravityNotice ? <AntigravityUsageNoticeRow mode={statusBarUsageMode} /> : null}
       </div>
       <div className="border-t border-border/70" />
       <DropdownMenuItem
