@@ -98,14 +98,28 @@ describe('review-metrics', () => {
     ])
     put(
       'orchestrate/budget.md',
-      `${table}\n| solo | review-round | 2 | - | b | h | r | d | clean | - |\n`
+      [
+        table,
+        '| solo | review-round | 2 | - | b | h | r | d | clean | - |',
+        '|---|---|---|',
+        '',
+        '## Pre-review rework',
+        '| unit | rework# | reason |',
+        '|---|---|---|',
+        '| u6 | review-full | 1 | - | b | h | r | d | clean | - |',
+        '| u7 | fix | - | 1 | b | h | r | d | done | - |',
+        '',
+        '## Notes',
+        '| x | notes | y |',
+        ''
+      ].join('\n')
     )
     put('orchestrate/retrospective.md', '## Escapes\nnone\n')
     expect(
       readRunMetrics(root).parseErrors.filter((e) => e.startsWith('orchestrate/budget'))
     ).toEqual([
       'orchestrate/budget.md:12: outcome "fix-needed patch=1" is not valid for kind fix',
-      'orchestrate/budget.md:14: ledger row after a break in the table is not counted'
+      'orchestrate/budget.md:14: 3 ledger row(s) after a break in the table are not counted; keep the table contiguous'
     ])
   })
 
