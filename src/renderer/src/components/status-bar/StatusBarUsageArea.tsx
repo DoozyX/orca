@@ -43,9 +43,11 @@ export function StatusBarUsageArea({
     anyFetching,
     anyVisible,
     canSignInFromUsageRow,
+    handleDisableAntigravityUsage,
     handleManageAccounts,
     handleOpenProviderAccounts,
     handleRefresh,
+    handleRequestEnableAntigravityUsage,
     handleUsageDetails,
     handleUsageMenuOpenChange,
     hasVisibleUsageMeters,
@@ -181,6 +183,7 @@ export function StatusBarUsageArea({
                   }
                   entries={usageEntries}
                   showAntigravityNotice={showAntigravityUsageNotice}
+                  onEnableAntigravityUsage={handleRequestEnableAntigravityUsage}
                   display={usagePercentageDisplay}
                   statusBarUsageMode={statusBarUsageMode}
                   onStatusBarUsageModeChange={setStatusBarUsageMode}
@@ -198,6 +201,10 @@ export function StatusBarUsageArea({
                         entry={entry}
                         ownerUsage={ownerUsage}
                         row={rowNode}
+                        onManageAntigravity={() => handleOpenProviderAccounts('antigravity')}
+                        onDisableAntigravity={
+                          !remoteOwner ? handleDisableAntigravityUsage : undefined
+                        }
                       />
                     )
                   }

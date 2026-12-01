@@ -77,6 +77,7 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
       kimi: this.state.kimi,
       minimax: this.state.minimax,
       grok: this.state.grok,
+      antigravity: this.state.antigravity,
       cursor: this.state.cursor,
       omp: this.state.omp,
       zcode: this.state.zcode,
@@ -87,6 +88,7 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
     return Object.entries(byProvider)
       .filter(([provider]) => provider !== 'muse' || museEnabled)
       .filter(([provider]) => provider !== 'claude' || this.isClaudeOAuthUsageEnabled())
+      .filter(([provider]) => provider !== 'antigravity' || this.isAntigravityUsageEnabled())
       .map(([provider, limits]) => ({
         provider: provider as ActiveRateLimitProvider,
         limits
@@ -209,6 +211,9 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
     }
     if (plan.providers.includes('grok')) {
       await this.fetchGrokOnly()
+    }
+    if (plan.providers.includes('antigravity')) {
+      await this.fetchAntigravityOnly()
     }
   }
 

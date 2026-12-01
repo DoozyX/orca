@@ -51,6 +51,7 @@ export function UsageRosterPanel({
   onUsageDetails,
   actionsAvailable = true,
   showAntigravityNotice = false,
+  onEnableAntigravityUsage,
   renderRow
 }: {
   providers?: ProviderRateLimits[]
@@ -66,8 +67,9 @@ export function UsageRosterPanel({
   onManageAccounts: () => void
   actionsAvailable?: boolean
   onUsageDetails: () => void
-  // Why separate from providers: Antigravity has no reading, so it must stay out of sorting and chips.
+  // Why separate from providers: Antigravity has no reading while off, so it stays out of sorting and chips.
   showAntigravityNotice?: boolean
+  onEnableAntigravityUsage?: () => void
   // Return null to use the default row instead of a host-supplied detail/account wrapper.
   renderRow?: (
     p: ProviderRateLimits,
@@ -186,7 +188,12 @@ export function UsageRosterPanel({
             </DropdownMenuItem>
           )
         })}
-        {showAntigravityNotice ? <AntigravityUsageNoticeRow mode={statusBarUsageMode} /> : null}
+        {showAntigravityNotice ? (
+          <AntigravityUsageNoticeRow
+            mode={statusBarUsageMode}
+            onEnable={actionsAvailable ? onEnableAntigravityUsage : undefined}
+          />
+        ) : null}
       </div>
       <div className="border-t border-border/70" />
       <DropdownMenuItem

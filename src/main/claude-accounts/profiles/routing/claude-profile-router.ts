@@ -41,16 +41,20 @@ import {
   type ClaudeAccountSelectionTarget
 } from '../../selection/runtime-selection'
 import { wslClaudeProfilePointer } from '../wsl/claude-profile-wsl-paths'
-import { isDirectory, listClaudeProfileHomes } from '../claude-profile-homes'
+import {
+  isDirectory,
+  listClaudeProfileHomes,
+  listClaudeProfileHomesAsync
+} from '../claude-profile-homes'
 import {
   claudeStateFile,
   readClaudeFolderLogin,
   removeClaudeAccountFolder,
-  isSameClaudeLogin,
   type ClaudeFolderLogin
 } from '../../sign-in/claude-account-folder'
 import { resolveLoginShellEnvironment } from '../../../startup/shell-environment/login-shell-environment'
 import { claudeSystemDefaultRunsAnotherAccount } from './claude-profile-routed-home'
+import { claudeCoveredBySystemDefault } from './claude-profile-system-default-coverage'
 import { syncClaudeProfileHostPointer } from './claude-profile-host-pointer'
 import type { ClaudeLaunchScope } from './claude-launch-scope'
 
@@ -142,12 +146,7 @@ export class ClaudeProfileRouter {
 
   /** Reuse a matching System default login until a legacy account signs in separately. */
   coveredBySystemDefault(accountId: string): boolean {
-    if (this.accountLogin(accountId)) {
-      return false
-    }
-    const saved = this.savedAccount(accountId)
-    const systemDefault = this.systemDefaultLogin()
-    return Boolean(saved && systemDefault && isSameClaudeLogin(saved, systemDefault))
+    return claudeCoveredBySystemDefault(this, accountId)
   }
 
   savedAccount(accountId: string): ClaudeManagedAccount | undefined {
@@ -353,5 +352,10 @@ export class ClaudeProfileRouter {
   /** Every account folder on this host, selected or not. */
   accountHomes(): string[] {
     return listClaudeProfileHomes(this.args.dataRoot)
+  }
+
+  /** Async listing of every account folder on this host, for non-blocking fallback probes. */
+  async accountHomesAsync(): Promise<string[]> {
+    return listClaudeProfileHomesAsync(this.args.dataRoot)
   }
 }
