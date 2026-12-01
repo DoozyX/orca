@@ -81,7 +81,12 @@ while it runs; later rounds reuse a result for the same revision or run it when
 none exists. Run the `review` skill's layers in parallel, the adversarial layer
 with the diff only. Write the findings file in this order: each layer's raw
 findings, a line reading exactly `## Merged findings`, the merged list, `Prior:`
-lines, `Seen:` lines, `Checked:` lines, the verdict line. Report everything you
+lines (rounds ≥2 only: round 1 has none, never `Prior: none`), `Seen:` lines
+(only when the spec lists UI criteria), `Checked:` lines, the verdict line.
+Finding lines use severity `critical|major|minor` and bucket
+`[patch|nit|decision-needed|defer]`; `critical`/`major` never become `nit` and
+`minor` never becomes `patch`. The `review` skill's section 6 has the full line
+format. Report everything you
 find and let the buckets grade it; do not drop a finding because it seems small.
 Only failures new against the recorded baseline are findings. A full-suite
 failure outside the baseline is rerun once alone; it is a `load-flake` only when

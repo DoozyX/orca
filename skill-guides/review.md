@@ -191,7 +191,8 @@ R<r>.<n>. <location> - <critical|major|minor> - [<patch|nit|decision-needed|defe
 - Required: `class`/`sweep` on every `patch`; `evidence` on every `patch` and
   every `critical`/`major` `decision-needed`.
 - Under `## Merged findings` write only finding lines, their continuations,
-  `Prior:`, `Checked:` and the verdict; explanation goes in a `Checked:` line.
+  `Prior:` (rounds ≥2 only; omit it entirely in round 1, never `Prior: none`),
+  `Seen:`, `Checked:` and the verdict; explanation goes in a `Checked:` line.
   A gate failure or other non-review item becomes a finding with its own
   `R<r>.<n>` ID, never a `Prior:` line of an invented ID.
 - Rounds ≥2, after the merged list, one line per earlier ID:
