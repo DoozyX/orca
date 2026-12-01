@@ -107,8 +107,10 @@ switch, because a reviewer has swept a sibling's work away with one stash. If a
 proof needs a mutation, the reviewer must be the only session in that worktree,
 and the spec says both in one sentence.
 
-Settle with `ledger-settle --findings <file>`. On `invalid`, send the reviewer
-the printed problems once and settle again after it corrects the file.
+Settle with `ledger-settle --findings <file>`. On `invalid` the row is consumed
+and a second settle is refused: send the reviewer the printed problems once, and
+after it corrects the file reserve the same kind again, then settle. A second
+`invalid` in a row makes the unit `needs-attention`.
 
 Rounds after the first are full-branch rounds with the prior findings attached:
 the diff since the previous reviewed sha is the focus, the diff since the base
