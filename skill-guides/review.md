@@ -191,14 +191,15 @@ R<r>.<n>. <location> - <critical|major|minor> - [<patch|nit|decision-needed|defe
 - Required: `class`/`sweep` on every `patch`; `evidence` on every `patch` and
   every `critical`/`major` `decision-needed`.
 - Under `## Merged findings` write only finding lines, their continuations,
-  `Prior:` (rounds ≥2 only; omit it entirely in round 1, never `Prior: none`),
-  `Seen:`, `Checked:` and the verdict; explanation goes in a `Checked:` line.
+  `Prior:` (never `Prior: none`), `Seen:` (only when the spec lists UI criteria),
+  `Checked:` and the verdict; explanation goes in a `Checked:` line.
   A gate failure or other non-review item becomes a finding with its own
   `R<r>.<n>` ID, never a `Prior:` line of an invented ID.
 - Rounds ≥2, after the merged list, one line per earlier ID:
   `Prior: R<r>.<n> - fixed|open|disputed-upheld|disputed-withdrawn - <one-line reason; evidence for a ruling>`.
   Exactly one ID and one of those four rulings per line (no ranges or lists);
-  a coordinator-deferred item is `open`.
+  a coordinator-deferred item is `open`. With no earlier IDs there is no
+  `Prior:` line.
 
 Then two or three lines starting with `Checked:` naming what was actually
 verified: which layers ran, what the suite did if it ran, and what was skipped and
@@ -219,7 +220,7 @@ never "looks good to me", never silence. Counts come from the merged list.
 Rounds ≥2 focus on the fix diff.
 
 - Rule on every `disputed` fix disposition with a `Prior:` line: withdrawn = false
-  alarm; upheld = re-listed as an open `patch`.
+  alarm; upheld = re-listed as open under its original ID and bucket.
 - Check each prior `class`'s sweep.
 - A new finding in lines unchanged since review #1 must be `critical`/`major` and
   tagged `[round-1-miss]`; a `minor` there becomes `defer`.
