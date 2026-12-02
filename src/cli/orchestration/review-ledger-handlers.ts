@@ -80,7 +80,7 @@ function nextStep(row: LedgerRow, unitRows: readonly LedgerRow[]): string {
     return fix === null ? 'reserve a fix' : `needs-attention (${fix})`
   }
   if (row.kind === 'nit-fix') {
-    return 'land the unit: push the nit-fix to its PR; no further review'
+    return 'land the unit; the nit-fix needs no further review'
   }
   return 'reserve the next review'
 }
