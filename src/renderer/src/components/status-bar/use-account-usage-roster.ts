@@ -12,6 +12,7 @@ import {
 } from '@/runtime/rpc/targets/runtime-client-target'
 import { useActiveAccountOwner } from '@/runtime/provider-accounts/ownership/use-active-account-owner'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RuntimeTargetUsageProvider } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import { resolveClaudeStatusAccountState } from './accounts/status-bar-claude-accounts'
 import { resolveCodexStatusAccountState } from './accounts/status-bar-codex-accounts'
 import { useOwnerUsageRateLimits } from './usage/use-owner-usage-rate-limits'
@@ -130,13 +131,16 @@ export function useAccountUsageRoster() {
   }, [refreshPreviews, claudeKey, codexKey])
 
   const { refreshRemote } = owner
-  const refreshUsage = useCallback(async () => {
-    if (refreshRemote) {
-      await refreshRemote()
-      return
-    }
-    await Promise.all([refreshLocal(), refreshPreviews()])
-  }, [refreshRemote, refreshLocal, refreshPreviews])
+  const refreshUsage = useCallback(
+    async (displayedAccounts?: readonly RuntimeTargetUsageProvider[]) => {
+      if (refreshRemote) {
+        await refreshRemote(displayedAccounts)
+        return
+      }
+      await Promise.all([refreshLocal(displayedAccounts), refreshPreviews()])
+    },
+    [refreshRemote, refreshLocal, refreshPreviews]
+  )
 
   // The resolvers' local branch reads this computer's settings, which never belong to an unreachable host.
   const accounts: ProviderAccountsSnapshot = hasAccountOwner

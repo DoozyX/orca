@@ -129,6 +129,13 @@ async function readMergeEvidence(
           )
         }
       : undefined
+  const closedReview =
+    review?.state === 'closed'
+      ? {
+          number: review.number,
+          provider: 'github' as const
+        }
+      : undefined
   // Only worth proving when HEAD has not already landed another way.
   const coordinatorOid =
     coordinatorBranch && !headInDefaultBranch && mergedReview?.containsHead !== true
@@ -143,7 +150,8 @@ async function readMergeEvidence(
     headInDefaultBranch,
     aheadOfDefault,
     ...(headInCoordinatorBranch !== undefined ? { headInCoordinatorBranch } : {}),
-    ...(mergedReview ? { mergedReview } : {})
+    ...(mergedReview ? { mergedReview } : {}),
+    ...(closedReview ? { closedReview } : {})
   }
 }
 

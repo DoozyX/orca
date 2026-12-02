@@ -1,5 +1,5 @@
 import { runWithFinally } from '@/lib/run-with-finally'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useFloatingWorkspaceShortcutLabel } from '@/lib/keyboard/with-shortcut-hint'
 import { useAppStore } from '../../../store/index'
 import { selectFloatingWorkspaceHasUnread } from '../../../store/workspaces/floating/floating-workspace-unread-selector'
@@ -21,10 +21,6 @@ import { buildAccountUsageRoster } from '../account-usage-roster'
 import { useActiveWorkspaceClaudeAssignment } from '../../claude-account-assignment/use-active-workspace-claude-assignment'
 import { isOwnerNotSetUpPlaceholder } from '../usage/owner-usage-rate-limits'
 import { getUsageOwnerHostScope } from '../usage/use-owner-usage-rate-limits'
-import {
-  disableAntigravityUsageMeter,
-  enableAntigravityUsageMeter
-} from '../usage/AntigravityUsageDisclaimerDialog'
 import { useTranslate } from '@/i18n/use-translate'
 
 export function useStatusBarController(floatingTerminalOpen: boolean) {
@@ -66,7 +62,6 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [menuPoint, setMenuPoint] = useState({ x: 0, y: 0 })
-  const [antigravityDisclaimerOpen, setAntigravityDisclaimerOpen] = useState(false)
   useEffect(() => {
     mountedRef.current = true
     return () => {
@@ -83,26 +78,6 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   }, [ensureDetectedAgents])
 
   const refreshDetectedAgents = useAppStore((s) => s.refreshDetectedAgents)
-  const handleRefresh = useCallback(async () => {
-    if (isRefreshing || getUsageOwnerHostScope(remoteOwner) === null) {
-      return
-    }
-    setIsRefreshing(true)
-    await runWithFinally(
-      async () => {
-        // Why: re-run PATH detection so a freshly-installed/removed CLI's bar appears/hides without restarting Orca.
-        await Promise.all([
-          refreshUsage(),
-          refreshDetectedAgents(undefined, { wakeWslDistro: true, userInitiated: true })
-        ])
-      },
-      () => {
-        if (mountedRef.current) {
-          setIsRefreshing(false)
-        }
-      }
-    )
-  }, [isRefreshing, remoteOwner, refreshUsage, refreshDetectedAgents])
 
   if (!statusBarVisible) {
     return null
@@ -110,7 +85,6 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
 
   const { claude, codex, opencodeGo, kimi, antigravity, minimax, grok, cursor, zcode } = rateLimits
   const { omp, muse } = rateLimits
-  const antigravityUsageEnabled = settings?.antigravityUsageEnabled === true
   const usageProviders = {
     claude,
     codex,
@@ -124,19 +98,11 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     zcode,
     muse
   }
-
-  // Opt-in Antigravity usage requires explicit consent plus the status-bar toggle and detected CLI.
-  const antigravityUsageConfigured =
-    !remoteOwned &&
-    antigravityUsageEnabled &&
-    statusBarItems.includes('antigravity') &&
-    isStatusBarItemAvailable('antigravity', detectedAgentIds)
   // Use owner-specific durable setup flags; viewer credentials cannot establish remote configuration.
   const usageSettings = {
     ...(remoteOwned ? {} : settings),
     claudeManagedAccounts: accounts.claude.accounts,
     codexManagedAccounts: accounts.codex.accounts,
-    antigravityUsageConfigured,
     minimaxCookieConfigured: rateLimits.minimaxCookieConfigured,
     minimaxApiKeyConfigured: rateLimits.minimaxApiKeyConfigured,
     opencodeGoApiKeyConfigured: rateLimits.opencodeGoApiKeyConfigured,
@@ -155,7 +121,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   const visibleZcode = getVisibleUsageProvider('zcode', zcode, usageSettings)
   const visibleMuse = getVisibleUsageProvider('muse', muse, usageSettings)
   const showCliProvider = (
-    id: 'claude' | 'codex' | 'kimi' | 'grok' | 'omp' | 'muse',
+    id: 'claude' | 'codex' | 'antigravity' | 'kimi' | 'grok' | 'omp' | 'muse',
     visible: ProviderRateLimits | null
   ): boolean =>
     visible !== null &&
@@ -164,11 +130,7 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   const showClaude = showCliProvider('claude', visibleClaude)
   const showCodex = showCliProvider('codex', visibleCodex)
   const showKimi = showCliProvider('kimi', visibleKimi)
-  const showAntigravity =
-    visibleAntigravity !== null &&
-    (remoteOwned || antigravityUsageEnabled) &&
-    statusBarItems.includes('antigravity') &&
-    isStatusBarItemAvailable('antigravity', detectedAgentIds)
+  const showAntigravity = showCliProvider('antigravity', visibleAntigravity)
   // MiniMax supports cookie/API-key usage without an installed CLI.
   const showMiniMax = visibleMiniMax !== null && statusBarItems.includes('minimax')
   const showGrok = showCliProvider('grok', visibleGrok)
@@ -184,38 +146,12 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
   // OpenCode Go usage can use web credentials independently of CLI detection.
   const visibleOpencodeGo = getVisibleUsageProvider('opencode-go', opencodeGo, usageSettings)
   const showOpencodeGo = visibleOpencodeGo !== null && statusBarItems.includes('opencode-go')
-  // Show the off-by-default notice row whenever local agy is detected and opt-in usage is off.
-  const showAntigravityUsageNotice =
-    !remoteOwned && !antigravityUsageEnabled && detectedAgentIds?.includes('antigravity') === true
   const showSsh = statusBarItems.includes('ssh')
   const showResourceUsage = statusBarItems.includes('resource-usage')
   const showPorts = statusBarItems.includes('ports')
   const showGitBlame = statusBarItems.includes('git-blame')
   const showFloatingTerminalToggle =
     floatingTerminalEnabled && floatingTerminalTriggerLocation === 'status-bar'
-  const hasVisibleUsageMeters = [
-    showClaude,
-    showCodex,
-    showOpencodeGo,
-    showKimi,
-    showAntigravity,
-    showMiniMax,
-    showGrok,
-    showCursor,
-    showOmp,
-    showZcode,
-    showMuse
-  ].some(Boolean)
-  const anyVisible = hasVisibleUsageMeters || showResourceUsage
-  const isEmptyUsageState = isUsageEmptyState(usageProviders, usageSettings)
-  const showEmptyUsageCta = isEmptyUsageState && !usageEmptyStateDismissed
-  const anyFetching = isAnyUsageProviderFetching(usageProviders)
-
-  const floatingTerminalActionLabel = floatingTerminalOpen
-    ? t('auto.components.status.bar.floatingWorkspace.minimize', 'Minimize Floating Workspace')
-    : t('auto.components.status.bar.floatingWorkspace.show', 'Show Floating Workspace')
-  const showFloatingWorkspaceAttentionDot = !floatingTerminalOpen && hasFloatingUnread
-
   // Respect per-item visibility in the roster so its trigger cannot bypass hidden status items.
   const rosterProviders = [
     showClaude ? visibleClaude : null,
@@ -233,6 +169,16 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     .filter((p): p is ProviderRateLimits => p !== null)
     // Why: the usage row clips from the end, so placeholders give way first.
     .sort((a, b) => Number(isOwnerNotSetUpPlaceholder(a)) - Number(isOwnerNotSetUpPlaceholder(b)))
+  const hasVisibleUsageMeters = rosterProviders.length > 0
+  const anyVisible = hasVisibleUsageMeters || showResourceUsage
+  const isEmptyUsageState = isUsageEmptyState(usageProviders, usageSettings)
+  const showEmptyUsageCta = isEmptyUsageState && !usageEmptyStateDismissed
+  const anyFetching = isAnyUsageProviderFetching(usageProviders)
+
+  const floatingTerminalActionLabel = floatingTerminalOpen
+    ? t('auto.components.status.bar.floatingWorkspace.minimize', 'Minimize Floating Workspace')
+    : t('auto.components.status.bar.floatingWorkspace.show', 'Show Floating Workspace')
+  const showFloatingWorkspaceAttentionDot = !floatingTerminalOpen && hasFloatingUnread
 
   const usageEntries = buildAccountUsageRoster({
     providers: rosterProviders,
@@ -241,6 +187,29 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     ownerKey,
     claudeAssignment: remoteOwned ? null : claudeAssignment
   })
+
+  const handleRefresh = async (): Promise<void> => {
+    if (isRefreshing || getUsageOwnerHostScope(remoteOwner) === null) {
+      return
+    }
+    const displayedAccounts = (['claude', 'codex'] as const).filter((provider) =>
+      provider === 'claude' ? showClaude : showCodex
+    )
+    setIsRefreshing(true)
+    await runWithFinally(
+      // Why: re-run PATH detection so a freshly-installed/removed CLI's bar appears/hides without restarting Orca.
+      () =>
+        Promise.all([
+          refreshUsage(displayedAccounts),
+          refreshDetectedAgents(undefined, { wakeWslDistro: true, userInitiated: true })
+        ]),
+      () => {
+        if (mountedRef.current) {
+          setIsRefreshing(false)
+        }
+      }
+    )
+  }
 
   const canSignInFromUsageRow = (provider: ProviderRateLimits['provider']): boolean =>
     hostScope !== null && usageRowSignInOpensSettings(provider, settings)
@@ -253,34 +222,16 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     setUsageMenuOpen(nextOpen)
   }
 
-  const handleRequestEnableAntigravityUsage = (): void => {
-    setUsageMenuOpen(false)
-    setMenuOpen(false)
-    setAntigravityDisclaimerOpen(true)
-  }
-  const handleConfirmEnableAntigravityUsage = (): void => {
-    enableAntigravityUsageMeter(t)
-  }
-  const handleDisableAntigravityUsage = (): void => {
-    setUsageMenuOpen(false)
-    disableAntigravityUsageMeter(t)
-  }
-
   return {
-    antigravityDisclaimerOpen,
-    antigravityUsageEnabled,
     anyFetching: anyFetching || usageEntries.some((entry) => entry.isFetching),
     anyVisible,
     canSignInFromUsageRow,
     detectedAgentIds,
     floatingTerminalActionLabel,
     floatingTerminalShortcut,
-    handleConfirmEnableAntigravityUsage,
-    handleDisableAntigravityUsage,
     handleManageAccounts,
     handleOpenProviderAccounts,
     handleRefresh,
-    handleRequestEnableAntigravityUsage,
     handleUsageDetails,
     handleUsageMenuOpenChange,
     hasVisibleUsageMeters,
@@ -293,11 +244,9 @@ export function useStatusBarController(floatingTerminalOpen: boolean) {
     recordFeatureInteraction,
     remoteOwner,
     rosterProviders,
-    setAntigravityDisclaimerOpen,
     setMenuOpen,
     setMenuPoint,
     setStatusBarUsageMode,
-    showAntigravityUsageNotice,
     showEmptyUsageCta,
     showFloatingTerminalToggle,
     showFloatingWorkspaceAttentionDot,

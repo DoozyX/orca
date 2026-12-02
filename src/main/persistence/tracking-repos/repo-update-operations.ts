@@ -1,10 +1,7 @@
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { Repo } from '../../../shared/repository/repo-types'
-import {
-  type ExecutionHostId,
-  getRepoExecutionHostId
-} from '../../../shared/execution-host/execution-host'
+import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { RepoHostTarget } from '../../../shared/repository/repo-host-identity'
 
 import { isLegacyRepoForExternalWorktreeVisibility } from '../../../shared/worktree/visibility/external-worktree-visibility'
@@ -20,9 +17,10 @@ import {
 import { sanitizeRepoUpdatesForPersistence } from './repo-sanitization'
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { findExtraFolderWorkspaceIds } from '../../workspaces/catalog/folder-workspace-meta-presence'
+import { findRepoRowForHostScopedWrite } from './repo-host-scoped-row'
 
 type RepoUpdateState = Pick<PersistedState, 'repos' | 'projectGroups' | 'worktreeMeta'> & {
-  settings: Pick<GlobalSettings, 'claudeManagedAccounts'>
+  settings: Pick<GlobalSettings, 'claudeManagedAccounts' | 'workspaceCleanupPolicy'>
 }
 
 export type RepoUpdateMutationOperations = {
@@ -31,29 +29,6 @@ export type RepoUpdateMutationOperations = {
   syncProjectHostSetupCompatibilityState: () => void
   scheduleSave: () => void
   hydrateRepo: (repo: Repo) => Repo
-}
-
-/** Use the stored row's host stamp; distinguish host mismatch from missing rows so enrichment cannot silently disappear (#22421). */
-export function findRepoRowForHostScopedWrite(
-  repos: readonly Repo[],
-  id: string,
-  hostId: ExecutionHostId
-): Repo | undefined {
-  const matched = repos.find(
-    (candidate) => candidate.id === id && getRepoExecutionHostId(candidate) === hostId
-  )
-  if (matched) {
-    return matched
-  }
-  const storedHostIds = repos
-    .filter((candidate) => candidate.id === id)
-    .map((candidate) => getRepoExecutionHostId(candidate))
-  if (storedHostIds.length > 0) {
-    console.error(
-      `[persistence] Discarded a repo update for ${id}: requested host ${hostId}, but the row is stored on ${storedHostIds.join(', ')}. Address updateRepo by the row's own executionHostId stamp.`
-    )
-  }
-  return undefined
 }
 
 /** Switching to git-only listing must not hide folder workspaces and trigger saved-tab purging. */
@@ -293,7 +268,9 @@ export class RepoUpdatePersistenceOperations {
       delete sanitizedUpdates.workspaceCleanupPolicy
     } else if ('workspaceCleanupPolicy' in sanitizedUpdates) {
       const workspaceCleanupPolicy = normalizeRepoWorkspaceCleanupPolicy(
-        sanitizedUpdates.workspaceCleanupPolicy
+        sanitizedUpdates.workspaceCleanupPolicy,
+        repo.workspaceCleanupPolicy,
+        this.operations.state.settings.workspaceCleanupPolicy
       )
       if (workspaceCleanupPolicy === undefined) {
         delete sanitizedUpdates.workspaceCleanupPolicy

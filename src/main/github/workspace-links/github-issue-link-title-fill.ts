@@ -12,7 +12,7 @@ import {
 } from '../../../shared/worktree/host-qualified-identity'
 import { getRepoIdFromWorktreeId } from '../../../shared/worktree/id'
 import type { WorktreeMetaWriteListener } from '../../persistence/loading-store/profile-writing/write-scheduling'
-import { findRepoRowForHostScopedWrite } from '../../persistence/tracking-repos/repo-update-operations'
+import { findRepoRowForHostScopedWrite } from '../../persistence/tracking-repos/repo-host-scoped-row'
 
 export type GitHubIssueLinkTitleFillStore = {
   onWorktreeMetaWritten: (listener: WorktreeMetaWriteListener) => () => void

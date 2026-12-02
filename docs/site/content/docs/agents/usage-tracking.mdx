@@ -2,9 +2,9 @@
 title: Usage & rate-limit tracking
 ---
 
-Orca fetches usage for Claude Code, Codex, OpenCode Go, Kimi Code, MiniMax, omp, Grok, Cursor, and GLM Coding Plan and surfaces it in the status bar, so you know how close you are to a rate limit before an agent stalls.
+Orca fetches usage for Claude Code, Codex, Antigravity, OpenCode Go, Kimi Code, MiniMax, omp, Grok, Cursor, and GLM Coding Plan and surfaces it in the status bar, so you know how close you are to a rate limit before an agent stalls.
 
-Antigravity usage is off by default because checking usage from outside apps isn't officially supported. You can opt in at your own discretion from the usage menu or **Settings → Accounts → Antigravity**; Antigravity still works normally in Orca with it off.
+Antigravity usage is read via `agy -p /usage` (requires `agy` 1.1.11 or newer) and is shown by default whenever `agy` is installed. Hide or disable it anytime from the status bar menu or **Settings → Appearance → Status bar**.
 
 ## What's shown
 
@@ -33,7 +33,7 @@ When polling is enabled, Orca uses the token from your existing Claude Code logi
 - Expanding the account list in the status bar's Claude account switcher, which fetches your other saved Claude accounts. The list opens expanded when an account needs sign-in.
 - Orca Mobile or the web client connecting to this host or refreshing usage, which also fetches your other saved Claude accounts.
 
-For omp, Orca runs `omp usage --json` on the host running Orca and shows the daily pool for its configured default model; the tooltip lists every reported pool. omp's command can make a network request and uses omp's own sign-in.
+For omp, Orca runs `omp usage --json` on the host running Orca and shows the daily pool for its configured default model; the tooltip lists every reported pool. omp's command can make a network request and uses omp's own sign-in. Orca polls it only while the omp agent is enabled and its usage meter is shown.
 
 ## Multi-account accounting
 

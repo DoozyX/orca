@@ -35,11 +35,19 @@ export function appendProjectGroupSections(
     orderedGroups: OrderedGroupEntry[]
     projectGroups: readonly ProjectGroup[]
     folderWorkspaces: readonly RenderableFolderWorkspace[]
+    hideEmptyGroups: boolean
     projectOrderBy: ProjectOrderBy
     repoOrder: Map<string, number> | undefined
   }
 ): void {
-  const { orderedGroups, projectGroups, folderWorkspaces, projectOrderBy, repoOrder } = args
+  const {
+    orderedGroups,
+    projectGroups,
+    folderWorkspaces,
+    hideEmptyGroups,
+    projectOrderBy,
+    repoOrder
+  } = args
   const { result, collapsedGroups } = ctx
 
   // Why: a project row can carry checkouts from several hosts, so its group must be
@@ -140,12 +148,16 @@ export function appendProjectGroupSections(
     const projectGroup = merged.primary
     const repoEntries = sortRepoEntriesWithinGroup(groupByProjectGroupId.get(merged.rowId) ?? [])
     const childGroups = childGroupsByParentId.get(merged.rowId) ?? []
+    const count = getProjectGroupSubtreeCount(merged.rowId)
+    if (hideEmptyGroups && count === 0) {
+      return
+    }
     const key = getProjectGroupHeaderKey(merged.rowId)
     result.push({
       type: 'header',
       key,
       label: projectGroup.name,
-      count: getProjectGroupSubtreeCount(merged.rowId),
+      count,
       icon: { kind: 'project' },
       projectGroup,
       projectGroupDepth: depth

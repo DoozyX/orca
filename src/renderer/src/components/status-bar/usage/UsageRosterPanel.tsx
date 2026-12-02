@@ -6,13 +6,13 @@ import { useResetCountdownClock } from '@/components/status-bar/usage/useResetCo
 import { useTranslate } from '@/i18n/use-translate'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { UsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
+import { getUsageWindowSections } from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { getUsageRosterRowState } from './usage-roster-row-state'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
-import { providerPrimaryMaxUsed, usedSections } from './usage-headline-sections'
+import { providerPrimaryMaxUsed } from './usage-headline-sections'
 import { UsageDisplayToggle } from './usage-meter'
 import { UsageRow } from './UsageRosterRow'
 import { entryRateLimits, providerUsageEntry, type AccountUsageEntry } from '../account-usage-entry'
-import { AntigravityUsageNoticeRow } from './AntigravityUsageNoticeRow'
 
 type ProviderId = ProviderRateLimits['provider']
 const EMPTY_PROVIDERS: ProviderRateLimits[] = []
@@ -50,8 +50,6 @@ export function UsageRosterPanel({
   onManageAccounts,
   onUsageDetails,
   actionsAvailable = true,
-  showAntigravityNotice = false,
-  onEnableAntigravityUsage,
   renderRow
 }: {
   providers?: ProviderRateLimits[]
@@ -67,9 +65,6 @@ export function UsageRosterPanel({
   onManageAccounts: () => void
   actionsAvailable?: boolean
   onUsageDetails: () => void
-  // Why separate from providers: Antigravity has no reading while off, so it stays out of sorting and chips.
-  showAntigravityNotice?: boolean
-  onEnableAntigravityUsage?: () => void
   // Return null to use the default row instead of a host-supplied detail/account wrapper.
   renderRow?: (
     p: ProviderRateLimits,
@@ -82,7 +77,9 @@ export function UsageRosterPanel({
   // Why: one boundary-scheduled clock keeps every open row current without per-provider timers.
   const now = useResetCountdownClock(
     entries.flatMap((entry) =>
-      usedSections(entryRateLimits(entry), t).map((section) => section.window.resetsAt)
+      getUsageWindowSections(entryRateLimits(entry)).flatMap((section) =>
+        section.window ? [section.window.resetsAt] : []
+      )
     )
   )
   // Why primary-only: a spent Fable/MCP window must not push a healthy provider to the top.
@@ -147,7 +144,8 @@ export function UsageRosterPanel({
       <div className="max-h-[360px] overflow-y-auto scrollbar-sleek">
         {sorted.map((entry) => {
           const p = entryRateLimits(entry)
-          const state = getUsageRosterRowState(p, usedSections(p, t).length > 0, t)
+          const hasAnyWindow = getUsageWindowSections(p).some((section) => Boolean(section.window))
+          const state = getUsageRosterRowState(p, hasAnyWindow, t)
           const showSignInAction =
             actionsAvailable && state.kind === 'sign-in' && canSignIn(p.provider)
           const rowNode = (
@@ -188,12 +186,6 @@ export function UsageRosterPanel({
             </DropdownMenuItem>
           )
         })}
-        {showAntigravityNotice ? (
-          <AntigravityUsageNoticeRow
-            mode={statusBarUsageMode}
-            onEnable={actionsAvailable ? onEnableAntigravityUsage : undefined}
-          />
-        ) : null}
       </div>
       <div className="border-t border-border/70" />
       <DropdownMenuItem

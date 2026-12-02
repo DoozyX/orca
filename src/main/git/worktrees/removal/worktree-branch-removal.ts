@@ -1,4 +1,3 @@
-import { pruneGitWorktrees } from './worktree-prune-guard'
 import {
   branchHasNoUnmergedChangesOnAnyTarget,
   resolveLocalDefaultBranchRef,
@@ -33,7 +32,7 @@ export async function deleteBranchAfterWorktreeRemoval(
   // Why: forceBranchDelete opts into `-D` for failed-creation rollback (a fresh branch, no user work).
   if (options.forceBranchDelete === true) {
     try {
-      await deleteLocalBranchAfterWorktreeRemoval(repoPath, branchName, options, () =>
+      await deleteLocalBranchAfterWorktreeRemoval(() =>
         gitExecFileAsync(['branch', '-D', '--', branchName], gitExecOptions(repoPath, options))
       )
       return {}
@@ -52,7 +51,7 @@ export async function deleteBranchAfterWorktreeRemoval(
   // Why the captured head: proof and delete name one commit, so a branch moved in between stays.
   if (branchHead && (await isCommitMergedInto(runGit, branchHead, defaultRef))) {
     try {
-      await deleteLocalBranchAfterWorktreeRemoval(repoPath, branchName, options, () =>
+      await deleteLocalBranchAfterWorktreeRemoval(() =>
         forceDeleteLocalBranch(
           repoPath,
           branchName,
@@ -127,28 +126,8 @@ async function isCommitMergedInto(
 }
 
 async function deleteLocalBranchAfterWorktreeRemoval(
-  repoPath: string,
-  branchName: string,
-  options: GitWorktreeExecOptions,
   deleteBranch: () => Promise<unknown>
 ): Promise<'deleted' | 'checked-out'> {
-  try {
-    await deleteBranch()
-    return 'deleted'
-  } catch (error) {
-    if (!isBlockedByWorktree(error)) {
-      throw error
-    }
-  }
-
-  try {
-    // Prune only when stale admin data may block branch deletion.
-    await pruneGitWorktrees(gitExecOptions(repoPath, options))
-  } catch (error) {
-    console.warn(`[git] Failed to prune worktrees before deleting branch "${branchName}"`, error)
-    return 'checked-out'
-  }
-
   try {
     await deleteBranch()
     return 'deleted'

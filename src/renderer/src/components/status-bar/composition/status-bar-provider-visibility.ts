@@ -20,8 +20,6 @@ export type UsageProviderSettings = Pick<GlobalSettings, 'opencodeSessionCookie'
   opencodeGoApiKeyConfigured: boolean
   grokAuthConfigured: boolean
   cursorAuthConfigured: boolean
-  // Opt-in Antigravity usage enabled with agy detected locally.
-  antigravityUsageConfigured?: boolean
 }
 
 export type UsageProviderSnapshots = {
@@ -70,8 +68,7 @@ export function hasUsageProviderSettings(
     settings?.minimaxApiKeyConfigured === true ||
     settings?.grokAuthConfigured === true ||
     settings?.cursorAuthConfigured === true ||
-    settings?.zcodePlanApiKeyConfigured === true ||
-    settings?.antigravityUsageConfigured === true
+    settings?.zcodePlanApiKeyConfigured === true
   )
 }
 
@@ -105,9 +102,6 @@ export function hasUsageProviderSettingsForProvider(
   }
   if (providerId === 'zcode') {
     return settings.zcodePlanApiKeyConfigured === true
-  }
-  if (providerId === 'antigravity') {
-    return settings.antigravityUsageConfigured === true
   }
   return false
 }
@@ -183,5 +177,17 @@ export function isUsageEmptyState(
 }
 
 export function isAnyUsageProviderFetching(providers: UsageProviderSnapshots): boolean {
-  return Object.values(providers).some((provider) => provider?.status === 'fetching')
+  return [
+    providers.claude,
+    providers.codex,
+    providers.opencodeGo,
+    providers.kimi,
+    providers.antigravity,
+    providers.minimax,
+    providers.grok,
+    providers.cursor,
+    providers.omp,
+    providers.zcode,
+    providers.muse
+  ].some((provider) => provider?.status === 'fetching')
 }
