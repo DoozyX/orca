@@ -79,6 +79,9 @@ function nextStep(row: LedgerRow, unitRows: readonly LedgerRow[]): string {
     const fix = ledgerRefusal({ ...row, kind: 'fix', reason: '' }, unitRows)
     return fix === null ? 'reserve a fix' : `needs-attention (${fix})`
   }
+  if (row.kind === 'nit-fix') {
+    return 'land the unit; the nit-fix needs no further review'
+  }
   return 'reserve the next review'
 }
 
