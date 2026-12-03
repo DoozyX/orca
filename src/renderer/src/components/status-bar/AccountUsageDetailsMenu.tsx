@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import { ClaudeSwitcherMenu } from './accounts/ClaudeSwitcherMenu'
 import { CodexSwitcherMenu } from './accounts/CodexSwitcherMenu'
+import { AntigravitySwitcherMenu } from './accounts/AntigravitySwitcherMenu'
 import { ProviderDetailsMenu } from './usage/ProviderDetailsMenu'
 import { entryRateLimits, type AccountUsageEntry } from './account-usage-entry'
 import type { OwnerUsageRateLimits } from './usage/use-owner-usage-rate-limits'
@@ -22,6 +23,16 @@ export function AccountUsageDetailsMenu({
   }
   if (entry.selected && p.provider === 'codex') {
     return <CodexSwitcherMenu codex={p} ownerUsage={ownerUsage} asSubmenu triggerContent={row} />
+  }
+  if (entry.selected && p.provider === 'antigravity') {
+    return (
+      <AntigravitySwitcherMenu
+        antigravity={p}
+        ownerUsage={ownerUsage}
+        asSubmenu
+        triggerContent={row}
+      />
+    )
   }
   return (
     <ProviderDetailsMenu

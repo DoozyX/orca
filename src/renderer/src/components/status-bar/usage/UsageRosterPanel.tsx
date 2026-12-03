@@ -74,6 +74,7 @@ export function UsageRosterPanel({
 }): React.JSX.Element {
   const t = useTranslate()
   const entries = entriesProp ?? providers.map(providerUsageEntry)
+  const panelId = React.useId()
   // Why: one boundary-scheduled clock keeps every open row current without per-provider timers.
   const now = useResetCountdownClock(
     entries.flatMap((entry) =>
@@ -148,8 +149,10 @@ export function UsageRosterPanel({
           const state = getUsageRosterRowState(p, hasAnyWindow, t)
           const showSignInAction =
             actionsAvailable && state.kind === 'sign-in' && canSignIn(p.provider)
+          const noteId = state.note ? `${panelId}-note-${entry.key}` : undefined
           const rowNode = (
             <UsageRow
+              noteId={noteId}
               p={p}
               accountLabel={entry.label}
               selected={entry.selected && entry.label !== null}
@@ -178,6 +181,7 @@ export function UsageRosterPanel({
           return (
             <DropdownMenuItem
               key={entry.key}
+              aria-describedby={noteId}
               disabled={!actionsAvailable}
               onSelect={() => onOpenProvider(p.provider)}
               className="w-full cursor-pointer rounded-none px-3.5 py-2.5"

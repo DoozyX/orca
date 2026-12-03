@@ -35,23 +35,13 @@ import type { runClaudeProfileSetupInWorker } from '../setup/claude-profile-setu
 import { runClaudeProfileSetup } from '../setup/claude-profile-setup-run'
 import type { ClaudeEnvPatch } from '../../runtime-auth/environment'
 import type { ClaudeRuntimeAuthPreparation } from '../../runtime-auth/runtime-auth-types'
-import {
-  findClaudeAccount,
-  getSelectedClaudeAccountIdForTarget,
-  type ClaudeAccountSelectionTarget
-} from '../../selection/runtime-selection'
+// oxfmt-ignore
+import { findClaudeAccount, getSelectedClaudeAccountIdForTarget, type ClaudeAccountSelectionTarget } from '../../selection/runtime-selection'
 import { wslClaudeProfilePointer } from '../wsl/claude-profile-wsl-paths'
-import {
-  isDirectory,
-  listClaudeProfileHomes,
-  listClaudeProfileHomesAsync
-} from '../claude-profile-homes'
-import {
-  claudeStateFile,
-  readClaudeFolderLogin,
-  removeClaudeAccountFolder,
-  type ClaudeFolderLogin
-} from '../../sign-in/claude-account-folder'
+// oxfmt-ignore
+import { isDirectory, listClaudeProfileHomes, listClaudeProfileHomesAsync } from '../claude-profile-homes'
+// oxfmt-ignore
+import { claudeStateFile, readClaudeFolderLogin, removeClaudeAccountFolder, type ClaudeFolderLogin } from '../../sign-in/claude-account-folder'
 import { resolveLoginShellEnvironment } from '../../../startup/shell-environment/login-shell-environment'
 import { claudeSystemDefaultRunsAnotherAccount } from './claude-profile-routed-home'
 import { claudeCoveredBySystemDefault } from './claude-profile-system-default-coverage'
@@ -287,7 +277,7 @@ export class ClaudeProfileRouter {
       profile,
       userHome: this.userHome,
       userConfigDir: this.userConfigDir(),
-      settings: this.args.getSettings(),
+      getSettings: () => this.args.getSettings(),
       runSetup: this.args.runSetup
     })
   }

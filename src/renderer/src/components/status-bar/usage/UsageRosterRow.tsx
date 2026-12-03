@@ -27,6 +27,7 @@ import { formatBareUsagePercentage, formatScopedUsageTitle } from './usage-perce
 import { getUsageHealthTone } from './usage-health-tone'
 import { UsageBar, UsageValue } from './usage-meter'
 import { DetailMetric } from './usage-roster-metrics'
+import { UsageNoteInfo } from './UsageNoteInfo'
 
 function ScopedUsageFlag({
   p,
@@ -127,10 +128,12 @@ export function UsageRow({
   now,
   mode = 'verbose',
   accountLabel = null,
-  selected = false
+  selected = false,
+  noteId
 }: {
   p: ProviderRateLimits
   display: UsagePercentageDisplay
+  noteId?: string
   state: UsageRosterRowState
   showSignInAction: boolean
   now: number
@@ -181,6 +184,14 @@ export function UsageRow({
             <span className="min-w-0 text-[11px] break-words text-muted-foreground">
               {state.statusLabel}
             </span>
+            {state.note ? (
+              <>
+                <UsageNoteInfo note={state.note} />
+                <span id={noteId} hidden>
+                  {state.note}
+                </span>
+              </>
+            ) : null}
             {showSignInAction ? (
               <span className="ml-auto shrink-0 rounded-md border border-border bg-secondary px-2.5 py-0.5 text-xs text-foreground">
                 {t('auto.components.status.bar.StatusBar.c35af53b73', 'Sign in')}
