@@ -9,6 +9,8 @@ import { pairedRuntimeConnectionFromOffer } from '../../../shared/remote-runtime
 import { parsePairingCode } from '../../../shared/remote-runtime/pairing/pairing'
 import { ORCA_SERVE_DESKTOP_PROFILE_ENV } from '../../../shared/remote-runtime/serve-supervisor/orcad-server-launch-env'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
+import type { AgentHookTarget } from '../../../shared/agent-hook-listener/configuration/agent-hook-types'
+import type * as WorkerClient from '../../codex/trust/project-trust/codex-project-trust-worker-client'
 import type { BackendServiceCleanup } from '../../backend/service-composition'
 import { startOrcadManagedAgentHooks } from '../../orcad/host-runtime/orcad-managed-agent-hooks'
 import { createOrcadRuntimeRpcServer } from '../../orcad/host-runtime/orcad-runtime-rpc'
@@ -16,6 +18,20 @@ import { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 import { WebSocketTransport } from '../../runtime/rpc/transports/websocket/ws-transport'
 import { startHostManagedAgentHooks } from './managed-agent-hook-startup'
+
+// Why: the status worker thread does not see the stubbed HOME, so it would read this machine's real agent configs.
+vi.mock(
+  '../../codex/trust/project-trust/codex-project-trust-worker-client',
+  async (importOriginal) => {
+    const actual = await importOriginal<typeof WorkerClient>()
+    const { readAgentHookStatusesHere } = await import('./managed-agent-hook-worker-status')
+    return {
+      ...actual,
+      readAgentHookStatusesOffMain: async (agents: AgentHookTarget[]) =>
+        readAgentHookStatusesHere(agents)
+    }
+  }
+)
 
 const cleanups: (() => void | Promise<void>)[] = []
 afterEach(async () => {
