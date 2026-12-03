@@ -98,7 +98,7 @@ function reviewRefusal(
     return 'no counted review yet: review #1 is review-full'
   }
   if (!sameSha(reviews[0].baseSha, request.baseSha)) {
-    return `base-sha differs from review #1's ${reviews[0].baseSha}`
+    return `base-sha differs from review #1's ${reviews[0].baseSha}: pass that --base (a materially moved base after a clean review is review-integration)`
   }
   const lastFix = last(fixes)
   if (lastFix !== undefined && !sameSha(lastFix.resultSha, request.headSha)) {
@@ -119,17 +119,19 @@ function fixRefusal(
 ): string | null {
   const latestVerdict = last(rows.filter((row) => isCountedReview(row) || isIntegrationReview(row)))
   if (latestVerdict === undefined) {
-    return 'no counted review yet'
+    return 'no counted review yet: reserve review-full first'
   }
   if (request.kind === 'nit-fix') {
-    return latestVerdict.outcome === 'clean' ? null : 'nit-fix follows a clean review'
+    return latestVerdict.outcome === 'clean'
+      ? null
+      : 'nit-fix follows a clean review: after fix-needed reserve a fix'
   }
   const ciFix = request.reason.startsWith('ci:')
   if (ciFix && latestVerdict.outcome !== 'clean') {
-    return 'a ci: fix follows a clean review'
+    return 'a ci: fix follows a clean review: after fix-needed drop the "ci:" reason'
   }
   if (!ciFix && latestVerdict.outcome !== 'fix-needed') {
-    return 'the latest counted review is not fix-needed: re-review first'
+    return 'the latest counted review is clean: only a nit-fix, or a fix with --reason "ci:<check>", follows it'
   }
   const lastFix = last(fixes)
   const reviewedAfterLastFix =

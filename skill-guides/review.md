@@ -213,7 +213,9 @@ VERDICT: fix-needed patch=<n> decision-needed=<n> nit=<n> defer=<n>
 `VERDICT: clean` is emitted if and only if there are no `patch` and no
 `decision-needed` findings; `nit` and `defer` items may exist and are still listed
 above it. The clean verdict is a mandated exact line — never an empty response,
-never "looks good to me", never silence. Counts come from the merged list.
+never "looks good to me", never silence. Write it bare; the form
+`VERDICT: clean patch=0 decision-needed=0 nit=<n> defer=<n>` is also accepted.
+Counts, on either verdict, come from the merged list and must match it.
 
 ## Later rounds
 

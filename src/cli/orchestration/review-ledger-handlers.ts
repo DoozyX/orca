@@ -5,7 +5,7 @@ import { getOptionalStringFlag, getRequiredStringFlag } from '../arguments/flags
 import { writeStdoutLine } from '../output/stdout-line'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { parseFindingsFile } from '../review-metrics/review-findings-parser'
-import { REVIEW_KINDS, type LedgerRow } from '../review-metrics/review-ledger-parser'
+import { FIX_KINDS, REVIEW_KINDS, type LedgerRow } from '../review-metrics/review-ledger-parser'
 import {
   budgetSummary,
   isLedgerKind,
@@ -13,33 +13,39 @@ import {
   ledgerRefusal
 } from '../review-ledger/review-budget-rules'
 import {
+  ReviewFindingsRefusedError,
   ReviewLedgerFileError,
   ReviewLedgerRefusedError
 } from '../review-ledger/review-ledger-errors'
 import { appendLedgerRow, openLedger, replaceLedgerRow } from '../review-ledger/review-ledger-file'
-import { settleReview } from '../review-ledger/review-verdict-validation'
+import { settleReview, type ReviewSettlement } from '../review-ledger/review-verdict-validation'
 
 const STARTED = /started=(\S+)/
 const DIRECT_OUTCOMES = ['done', 'invalid', 'startup-failed']
 
 type Settled = { outcome: string; reason: string; problems: string[] }
 
-function readFindings(path: string): string {
+function readFindings(path: string): string | null {
   try {
     return readFileSync(path, 'utf8')
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
       // Why: a review that wrote no findings file is an invalid round, not a CLI failure.
-      return ''
+      return null
     }
     throw new ReviewLedgerFileError(path, error instanceof Error ? error.message : String(error))
   }
 }
 
-function settleFromFindings(path: string, fullSuiteRequired: boolean): Settled {
-  const settlement = settleReview(parseFindingsFile(readFindings(path), path), {
-    fullSuiteRequired
-  })
+function settleFromFindings(unit: string, path: string, fullSuiteRequired: boolean): Settled {
+  const text = readFindings(path)
+  const settlement: ReviewSettlement =
+    text === null
+      ? { outcome: 'invalid', problems: [`${path}: no findings file at this path`] }
+      : settleReview(parseFindingsFile(text, path), { fullSuiteRequired })
+  if (settlement.outcome === 'refused') {
+    throw new ReviewFindingsRefusedError(unit, settlement.problems)
+  }
   if (settlement.outcome === 'invalid') {
     return {
       outcome: 'invalid',
@@ -90,7 +96,8 @@ export const ORCHESTRATION_REVIEW_LEDGER_HANDLERS: Record<string, CommandHandler
     const unit = getRequiredStringFlag(flags, 'unit')
     const kind = getRequiredStringFlag(flags, 'kind')
     if (!isLedgerKind(kind)) {
-      throw new RuntimeClientError('invalid_argument', `Unknown --kind ${kind}`)
+      const kinds = [...REVIEW_KINDS, ...FIX_KINDS].join('|')
+      throw new RuntimeClientError('invalid_argument', `Unknown --kind ${kind}; expected ${kinds}`)
     }
     const request = {
       unit,
@@ -128,7 +135,10 @@ export const ORCHESTRATION_REVIEW_LEDGER_HANDLERS: Record<string, CommandHandler
     const unitRows = ledger.rows.filter((row) => row.unit === unit)
     const reserved = unitRows.find((row) => row.outcome === 'reserved')
     if (reserved === undefined) {
-      throw new ReviewLedgerRefusedError(unit, 'no reserved row to settle')
+      throw new ReviewLedgerRefusedError(
+        unit,
+        'no reserved row to settle: run ledger-reserve first'
+      )
     }
     const findings = getOptionalStringFlag(flags, 'findings')
     const direct = getOptionalStringFlag(flags, 'outcome')
@@ -141,10 +151,11 @@ export const ORCHESTRATION_REVIEW_LEDGER_HANDLERS: Record<string, CommandHandler
       if (!isReview) {
         throw new RuntimeClientError(
           'invalid_argument',
-          `--findings settles a review, not a ${reserved.kind}`
+          `--findings settles a review, not a ${reserved.kind}: use --outcome ${DIRECT_OUTCOMES.join('|')}`
         )
       }
-      settled = settleFromFindings(resolve(cwd, findings), flags.get('no-full-suite') !== true)
+      const fullSuiteRequired = flags.get('no-full-suite') !== true
+      settled = settleFromFindings(unit, resolve(cwd, findings), fullSuiteRequired)
     } else if (
       direct === undefined ||
       !DIRECT_OUTCOMES.includes(direct) ||
