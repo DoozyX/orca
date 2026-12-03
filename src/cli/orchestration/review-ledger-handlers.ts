@@ -5,7 +5,11 @@ import { getOptionalStringFlag, getRequiredStringFlag } from '../arguments/flags
 import { writeStdoutLine } from '../output/stdout-line'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { parseFindingsFile } from '../review-metrics/review-findings-parser'
-import { FIX_KINDS, REVIEW_KINDS, type LedgerRow } from '../review-metrics/review-ledger-parser'
+import {
+  EXPECTED_LEDGER_KINDS,
+  REVIEW_KINDS,
+  type LedgerRow
+} from '../review-metrics/review-ledger-parser'
 import {
   budgetSummary,
   isLedgerKind,
@@ -96,8 +100,10 @@ export const ORCHESTRATION_REVIEW_LEDGER_HANDLERS: Record<string, CommandHandler
     const unit = getRequiredStringFlag(flags, 'unit')
     const kind = getRequiredStringFlag(flags, 'kind')
     if (!isLedgerKind(kind)) {
-      const kinds = [...REVIEW_KINDS, ...FIX_KINDS].join('|')
-      throw new RuntimeClientError('invalid_argument', `Unknown --kind ${kind}; expected ${kinds}`)
+      throw new RuntimeClientError(
+        'invalid_argument',
+        `Unknown --kind ${kind}; expected ${EXPECTED_LEDGER_KINDS}`
+      )
     }
     const request = {
       unit,
