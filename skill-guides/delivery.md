@@ -208,11 +208,16 @@ ORCA orchestration ledger-settle  --run <run dir> --unit <unit> --outcome done -
 `review-integration`, `fix`, or `nit-fix` (the uncounted commit that fixes a
 clean review's nits at PR sync). Read `--head` from the worktree itself. A
 refusal names its reason and what to do; do not edit `budget.md` to get past
-one. `ledger-settle --findings` validates the findings file and records `clean`,
-`fix-needed` or `invalid`, printing each problem and the next step. Settle a
-stage that never started with `--outcome startup-failed`, and one that stalled
-or hit a usage limit with `--outcome invalid`; reserve the same kind again to
-retry, on the role's next candidate when the file lists one.
+one. `review-integration` also needs `--reason` naming the material integration
+change. `ledger-settle --findings` validates the findings file and records
+`clean` or `fix-needed`, or `invalid` when the file, its `## Merged findings`
+anchor, its `VERDICT:` line or a required `Checked: tests full` line is missing.
+Any other problem in the file is refused, printed, and leaves the row reserved:
+send the reviewer the printed problems once, settle the corrected file, and if
+it is still refused settle `--outcome invalid`. Settle a stage that never
+started with `--outcome startup-failed`, and one that stalled or hit a usage
+limit with `--outcome invalid`; reserve the same kind again to retry, on the
+role's next candidate when the file lists one.
 
 When the budget is spent with blocking findings, the unit is `needs-attention`
 with no PR, and its report asks the user whether to extend the budget or rethink

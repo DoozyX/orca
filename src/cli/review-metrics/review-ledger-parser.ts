@@ -39,6 +39,7 @@ export const REVIEW_KINDS = new Set([
   'review-integration'
 ])
 export const FIX_KINDS = new Set(['fix', 'fix-override', 'nit-fix'])
+export const EXPECTED_LEDGER_KINDS = [...REVIEW_KINDS, ...FIX_KINDS].join('|')
 const COUNTED_REVIEW_KINDS = new Set(['review-full', 'review-round', 'review-override'])
 const COUNTED_FIX_KINDS = new Set(['fix', 'fix-override'])
 const UNSETTLED_OUTCOMES = new Set(['reserved', 'invalid', 'startup-failed'])
@@ -66,10 +67,10 @@ function rowError(row: Pick<LedgerRow, 'kind' | 'outcome'>): string | null {
       ? FIX_OUTCOMES
       : null
   if (allowed === null) {
-    return `unknown kind "${row.kind}"`
+    return `unknown kind "${row.kind}"; expected ${EXPECTED_LEDGER_KINDS}`
   }
   if (!allowed.has(row.outcome) && !row.outcome.startsWith('quota@')) {
-    return `outcome "${row.outcome}" is not valid for kind ${row.kind}`
+    return `outcome "${row.outcome}" is not valid for kind ${row.kind}; expected ${[...allowed].join('|')}`
   }
   return null
 }
@@ -78,7 +79,12 @@ export function parseLedger(budgetText: string): ParsedLedger {
   const lines = budgetText.split(/\r?\n/)
   const header = lines.findIndex((line) => splitRow(line).join('|') === LEDGER_COLUMNS.join('|'))
   if (header === -1) {
-    return { rows: [], errors: [`${LEDGER_PATH}: missing ledger header row`], end: -1 }
+    const expected = `| ${LEDGER_COLUMNS.join(' | ')} |`
+    return {
+      rows: [],
+      errors: [`${LEDGER_PATH}: missing ledger header row "${expected}"`],
+      end: -1
+    }
   }
   const result: ParsedLedger = { rows: [], errors: [], end: -1 }
   let index = header + 1

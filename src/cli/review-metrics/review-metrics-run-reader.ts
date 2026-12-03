@@ -108,6 +108,7 @@ export function readRunMetrics(runDir: string): RunMetrics {
               findings: [],
               priors: [],
               verdict: null,
+              hasVerdictLine: false,
               fullSuiteCheck: null,
               errors: missing(relative)
             }

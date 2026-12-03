@@ -82,12 +82,19 @@ none exists. Run the `review` skill's layers in parallel, the adversarial layer
 with the diff only. Write the findings file in this order: each layer's raw
 findings, a line reading exactly `## Merged findings`, the merged list, `Prior:`
 lines (one per earlier finding ID, so none in round 1; never `Prior: none`),
-`Seen:` lines (only when the spec lists UI criteria), `Checked:` lines, the
-verdict line. Finding lines use severity `critical|major|minor` and bucket
-`[patch|nit|decision-needed|defer]`; `patch` goes only with `critical`/`major`
-and `nit` only with `minor`. The `review` skill's section 6 has the full line
-format. Report everything you find and let the buckets grade it; do not drop a
-finding because it seems small.
+`Seen:` lines (only when the spec lists UI criteria), `Checked:` lines (one is
+`Checked: tests full cmd=<cmd> exit=<n> duration=<s>`, unless the contract gives
+the full suite to CI), the verdict line. The verdict line is exactly
+`VERDICT: clean` (no `patch` or `decision-needed`; `nit` and `defer` findings
+stay listed) or
+`VERDICT: fix-needed patch=<n> decision-needed=<n> nit=<n> defer=<n>`. A
+`Prior:` line is
+`Prior: R<r>.<n> - fixed|open|disputed-upheld|disputed-withdrawn - <reason>`,
+one ID per line; a coordinator-deferred item is `open`. Finding lines use
+severity `critical|major|minor` and bucket `[patch|nit|decision-needed|defer]`;
+`patch` goes only with `critical`/`major` and `nit` only with `minor`. The
+`review` skill's section 6 has the full line format. Report everything you find
+and let the buckets grade it; do not drop a finding because it seems small.
 Only failures new against the recorded baseline are findings. A full-suite
 failure outside the baseline is rerun once alone; it is a `load-flake` only when
 it passes alone and its code path does not reach a changed file, and the findings

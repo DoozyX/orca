@@ -238,21 +238,39 @@ describe('parseFindingsFile', () => {
     expect(parsed.findings).toMatchObject([expected])
   })
 
-  it('reports a malformed VERDICT line instead of a missing one', () => {
-    const line = 'VERDICT: clean patch=0 decision-needed=0 nit=3 defer=2'
-    const parsed = parseFindingsFile(
-      findings(['R1.1. a.ts:1 - minor - [nit] - [Edge] - x', line]),
-      PATH
-    )
-    expect(parsed.verdict).toBeNull()
-    expect(parsed.errors).toEqual([
-      `${PATH}: malformed VERDICT line "${line}"; expected "VERDICT: clean" or "VERDICT: fix-needed patch=<n> decision-needed=<n> nit=<n> defer=<n>"`
-    ])
+  const VERDICT_FORMS =
+    'expected "VERDICT: clean", "VERDICT: clean patch=<n> decision-needed=<n> nit=<n> defer=<n>" or "VERDICT: fix-needed patch=<n> decision-needed=<n> nit=<n> defer=<n>"'
+
+  it.each([
+    ['VERDICT: clean', 'clean', null],
+    [
+      'VERDICT: clean patch=0 decision-needed=0 nit=3 defer=2',
+      'clean',
+      { patch: 0, 'decision-needed': 0, nit: 3, defer: 2 }
+    ],
+    [
+      'VERDICT: fix-needed patch=1 decision-needed=4 nit=3 defer=2',
+      'fix-needed',
+      { patch: 1, 'decision-needed': 4, nit: 3, defer: 2 }
+    ]
+  ])('reads "%s"', (line, outcome, counts) => {
+    const parsed = parseFindingsFile(findings([line]), PATH)
+    expect(parsed.errors).toEqual([])
+    expect(parsed.verdict).toEqual({ outcome, counts })
   })
+
+  it.each(['VERDICT: clean nit=3 defer=2', 'VERDICT: fix-needed'])(
+    'reports "%s" as malformed, not missing',
+    (line) => {
+      const parsed = parseFindingsFile(findings([line]), PATH)
+      expect(parsed.verdict).toBeNull()
+      expect(parsed.errors).toEqual([`${PATH}: malformed VERDICT line "${line}"; ${VERDICT_FORMS}`])
+    }
+  )
 
   it('still reports a missing VERDICT line when the file has none', () => {
     const parsed = parseFindingsFile(findings(['Checked: nothing']), PATH)
-    expect(parsed.errors).toEqual([`${PATH}: missing VERDICT line`])
+    expect(parsed.errors).toEqual([`${PATH}: missing VERDICT line; ${VERDICT_FORMS}`])
   })
 
   it('ignores the non-finding lines a findings file carries after the anchor', () => {

@@ -10,12 +10,15 @@ export type ParsedFinding = {
   continuation: string[]
 }
 export type VerdictCounts = Record<FindingBucket, number>
-export type ParsedVerdict = { outcome: 'clean' } | { outcome: 'fix-needed'; counts: VerdictCounts }
+/** `counts` is null only for the bare `VERDICT: clean` line. */
+export type ParsedVerdict = { outcome: 'clean' | 'fix-needed'; counts: VerdictCounts | null }
 export type ParsedPrior = { id: string; ruling: string }
 export type ParsedFindingsFile = {
   findings: ParsedFinding[]
   priors: ParsedPrior[]
   verdict: ParsedVerdict | null
+  /** A `VERDICT:` line, well-formed or not, follows the anchor. */
+  hasVerdictLine: boolean
   /** Text after the first `Checked: tests full` on its line, or null when no such line exists. */
   fullSuiteCheck: string | null
   errors: string[]
@@ -27,7 +30,9 @@ const FINDING_LINE =
 const PRIOR_LINE =
   /^Prior: (R[0-9I]+\.\d+) - (fixed|open|disputed-upheld|disputed-withdrawn)(?: - .*)?$/
 const VERDICT_LINE =
-  /^VERDICT: (?:clean|fix-needed patch=(\d+) decision-needed=(\d+) nit=(\d+) defer=(\d+))$/
+  /^VERDICT: (?:clean|(clean|fix-needed) patch=(\d+) decision-needed=(\d+) nit=(\d+) defer=(\d+))$/
+const COUNTS_FORM = 'patch=<n> decision-needed=<n> nit=<n> defer=<n>'
+const VERDICT_FORMS = `expected "VERDICT: clean", "VERDICT: clean ${COUNTS_FORM}" or "VERDICT: fix-needed ${COUNTS_FORM}"`
 const FINDING_ID_PREFIX = /^R[0-9I]+\.\d+\. /
 const PRIOR_ID_PREFIX = /^R[0-9I]+\.\d+(?: |$)/
 const PRIOR_RULINGS = ['fixed', 'open', 'disputed-upheld', 'disputed-withdrawn']
@@ -91,15 +96,15 @@ function severityOf(value: string): FindingSeverity {
 
 function verdictOf(match: RegExpExecArray): ParsedVerdict {
   if (match[1] === undefined) {
-    return { outcome: 'clean' }
+    return { outcome: 'clean', counts: null }
   }
   return {
-    outcome: 'fix-needed',
+    outcome: match[1] === 'clean' ? 'clean' : 'fix-needed',
     counts: {
-      patch: Number(match[1]),
-      'decision-needed': Number(match[2]),
-      nit: Number(match[3]),
-      defer: Number(match[4])
+      patch: Number(match[2]),
+      'decision-needed': Number(match[3]),
+      nit: Number(match[4]),
+      defer: Number(match[5])
     }
   }
 }
@@ -121,6 +126,7 @@ export function parseFindingsFile(text: string, path: string): ParsedFindingsFil
     findings: [],
     priors: [],
     verdict: null,
+    hasVerdictLine: false,
     fullSuiteCheck: null,
     errors: []
   }
@@ -131,19 +137,16 @@ export function parseFindingsFile(text: string, path: string): ParsedFindingsFil
     return result
   }
   let latest: ParsedFinding | null = null
-  let malformedVerdict = false
   for (const raw of lines.slice(anchor + 1)) {
     const line = raw.trim()
-    const verdict = VERDICT_LINE.exec(line)
-    if (verdict) {
-      result.verdict = verdictOf(verdict)
-      continue
-    }
     if (line.startsWith('VERDICT:')) {
-      malformedVerdict = true
-      result.errors.push(
-        `${path}: malformed VERDICT line "${line}"; expected "VERDICT: clean" or "VERDICT: fix-needed patch=<n> decision-needed=<n> nit=<n> defer=<n>"`
-      )
+      result.hasVerdictLine = true
+      const verdict = VERDICT_LINE.exec(line)
+      if (verdict) {
+        result.verdict = verdictOf(verdict)
+      } else {
+        result.errors.push(`${path}: malformed VERDICT line "${line}"; ${VERDICT_FORMS}`)
+      }
       continue
     }
     const suite = FULL_SUITE_CHECK.exec(line)
@@ -179,8 +182,8 @@ export function parseFindingsFile(text: string, path: string): ParsedFindingsFil
       }
     }
   }
-  if (result.verdict === null && !malformedVerdict) {
-    result.errors.push(`${path}: missing VERDICT line`)
+  if (!result.hasVerdictLine) {
+    result.errors.push(`${path}: missing VERDICT line; ${VERDICT_FORMS}`)
   }
   return result
 }

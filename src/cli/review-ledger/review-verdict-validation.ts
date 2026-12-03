@@ -4,9 +4,11 @@ import type {
   VerdictCounts
 } from '../review-metrics/review-findings-parser'
 
+/** `refused` leaves the row reserved for a corrected file; `invalid` consumes it. */
 export type ReviewSettlement =
   | { outcome: 'clean' | 'fix-needed'; counts: VerdictCounts }
   | { outcome: 'invalid'; problems: string[] }
+  | { outcome: 'refused'; problems: string[] }
 
 const BUCKETS: FindingBucket[] = ['patch', 'decision-needed', 'nit', 'defer']
 
@@ -30,7 +32,38 @@ function patchProblems(parsed: ParsedFindingsFile): string[] {
     const hasClass = finding.continuation.some((line) => /^class: .*\| sweep: /.test(line))
     const hasEvidence = finding.continuation.some((line) => line.startsWith('evidence: '))
     if (!hasClass || !hasEvidence) {
-      problems.push(`${finding.id}: a patch needs its class/sweep and evidence lines`)
+      problems.push(
+        `${finding.id}: a patch needs both indented lines "class: <bug class> | sweep: \`<search command>\` -> <k> sites" and "evidence: <quoted code or command result>"`
+      )
+    }
+  }
+  return problems
+}
+
+function verdictProblems(parsed: ParsedFindingsFile, counts: VerdictCounts): string[] {
+  if (parsed.verdict === null) {
+    return []
+  }
+  const problems: string[] = []
+  const blocking = counts.patch + counts['decision-needed']
+  if (parsed.verdict.outcome === 'clean' && blocking > 0) {
+    const stated = BUCKETS.map((bucket) => `${bucket}=${counts[bucket]}`).join(' ')
+    problems.push(
+      `VERDICT: clean lists ${blocking} patch or decision-needed finding(s); write "VERDICT: fix-needed ${stated}"`
+    )
+  }
+  if (parsed.verdict.outcome === 'fix-needed' && blocking === 0) {
+    problems.push(
+      'VERDICT: fix-needed lists no patch or decision-needed finding; write "VERDICT: clean" and leave the nit and defer findings listed'
+    )
+  }
+  if (parsed.verdict.counts !== null) {
+    for (const bucket of BUCKETS) {
+      if (parsed.verdict.counts[bucket] !== counts[bucket]) {
+        problems.push(
+          `VERDICT ${bucket}=${parsed.verdict.counts[bucket]} but the merged list has ${counts[bucket]}`
+        )
+      }
     }
   }
   return problems
@@ -41,30 +74,17 @@ export function settleReview(
   parsed: ParsedFindingsFile,
   options: { fullSuiteRequired: boolean }
 ): ReviewSettlement {
-  const problems = [...parsed.errors, ...patchProblems(parsed)]
   const counts = countFindings(parsed)
-  const blocking = counts.patch + counts['decision-needed']
-  if (parsed.verdict?.outcome === 'clean' && blocking > 0) {
-    problems.push(`VERDICT: clean lists ${blocking} patch or decision-needed finding(s)`)
-  }
-  if (parsed.verdict?.outcome === 'fix-needed') {
-    if (blocking === 0) {
-      problems.push('VERDICT: fix-needed lists no patch or decision-needed finding')
-    }
-    for (const bucket of BUCKETS) {
-      if (parsed.verdict.counts[bucket] !== counts[bucket]) {
-        problems.push(
-          `VERDICT ${bucket}=${parsed.verdict.counts[bucket]} but the merged list has ${counts[bucket]}`
-        )
-      }
-    }
-  }
+  const problems = [...parsed.errors, ...patchProblems(parsed), ...verdictProblems(parsed, counts)]
   const suiteRan = parsed.fullSuiteCheck !== null && /\bexit=\d+/.test(parsed.fullSuiteCheck)
-  if (options.fullSuiteRequired && !suiteRan) {
+  const suiteMissing = options.fullSuiteRequired && !suiteRan
+  if (suiteMissing) {
     problems.push('no "Checked: tests full cmd=<cmd> exit=<n> duration=<s>" line')
   }
   if (problems.length > 0 || parsed.verdict === null) {
-    return { outcome: 'invalid', problems }
+    // Why: only a delivered verdict from a review that ran its checks can be fixed by editing the file.
+    const correctable = parsed.hasVerdictLine && !suiteMissing
+    return correctable ? { outcome: 'refused', problems } : { outcome: 'invalid', problems }
   }
   return { outcome: parsed.verdict.outcome, counts }
 }

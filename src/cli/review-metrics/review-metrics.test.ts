@@ -118,7 +118,7 @@ describe('review-metrics', () => {
     expect(
       readRunMetrics(root).parseErrors.filter((e) => e.startsWith('orchestrate/budget'))
     ).toEqual([
-      'orchestrate/budget.md:12: outcome "fix-needed patch=1" is not valid for kind fix',
+      'orchestrate/budget.md:12: outcome "fix-needed patch=1" is not valid for kind fix; expected reserved|invalid|startup-failed|done',
       'orchestrate/budget.md:14: 3 ledger row(s) after a break in the table are not counted; keep the table contiguous'
     ])
   })
@@ -132,7 +132,7 @@ describe('review-metrics', () => {
     expect(readRunMetrics(root).parseErrors).toEqual([
       'orchestrate/solo/review-1.findings.md: finding line needs " - " (hyphen) between location, severity, [bucket], tags and text: "R1.1. broken line"',
       'orchestrate/solo/review-1.findings.md: Prior line has ruling "nonsense"; expected fixed|open|disputed-upheld|disputed-withdrawn (a coordinator-deferred item is open): "Prior: R1.1 - nonsense"',
-      'orchestrate/solo/review-1.findings.md: missing VERDICT line',
+      'orchestrate/solo/review-1.findings.md: missing VERDICT line; expected "VERDICT: clean", "VERDICT: clean patch=<n> decision-needed=<n> nit=<n> defer=<n>" or "VERDICT: fix-needed patch=<n> decision-needed=<n> nit=<n> defer=<n>"',
       'orchestrate/retrospective.md: missing'
     ])
   })
