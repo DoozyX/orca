@@ -163,7 +163,7 @@ describe.each([
     archiveHook = removeWorktreeInHook
 
     await expect(deleteWorkspace((await registeredRow(worktreePath))!)).resolves.toEqual({
-      preservedBranch: { branchName: 'feature', head }
+      preservedBranch: { branchName: 'feature', head, reason: 'not_merged_into_default' }
     })
     expect(await branchHead('feature')).toBe(head)
   })

@@ -1,6 +1,6 @@
 import type { RuntimeTerminalCreate } from '../../../../shared/terminal/runtime/runtime-terminal-create-contract'
-import { agentStartupBlockedMessage } from '../../terminal/wait/agent-startup-blocked-message'
 import { buildDispatchPreamble } from '../workers/launch/worker-dispatch-preamble'
+import { resolveDeliveryDispatchCliTarget } from '../workers/launch/orchestration-cli-command'
 import { sendAgentTurn } from '../turn-delivery/send-agent-turn'
 import { createWorkerBriefWriteGuard } from '../../terminal/wait/launched-agent-write-guard'
 import { OrchestrationError } from '../orchestration-error'
@@ -14,6 +14,7 @@ import type { FederationEffect } from './federation-effects'
 import { launchFederatedWorkerAgent } from './federated-worker-agent-launch'
 import type { WorkerSetupReceipt } from '../../rpc/methods/orchestration/worker/start/placement/worker-placement-topology'
 import {
+  federatedAgentNotReadyError,
   monitorFederatedSetup,
   persistFederatedReadinessStage,
   persistFederatedSetupSpawnFailure,
@@ -221,11 +222,7 @@ export const ORCHESTRATION_FEDERATION_ATTACH_METHODS = [
           if (setup.state === 'failed') {
             failedStage = 'setup_wait'
           }
-          throw new Error(
-            wait.blockedReason
-              ? await agentStartupBlockedMessage(runtime, terminalHandle, wait.blockedReason)
-              : `Agent did not become ready (${wait.status}).`
-          )
+          throw await federatedAgentNotReadyError(runtime, terminalHandle, wait)
         }
         prepareFederatedAttachmentAuthority({
           runtime,
@@ -263,7 +260,10 @@ export const ORCHESTRATION_FEDERATION_ATTACH_METHODS = [
               // Enforce the execution host's nesting cap using its own setting.
               canDispatchSubWorkers: (params.depth ?? 1) < runtime.getNestedWorkerMaxDepth(),
               subWorkersInOwnRun: true,
-              ...runtime.getTerminalOrchestrationCliTarget(terminalHandle)
+              ...(await resolveDeliveryDispatchCliTarget(runtime, terminalHandle, {
+                recheckLiveForeground: Boolean(params.terminal),
+                fallbackAgent: params.terminal ? null : agent
+              }))
             })
           }
         }).finally(() => briefGuard?.dispose())

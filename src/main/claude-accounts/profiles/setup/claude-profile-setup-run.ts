@@ -1,3 +1,4 @@
+import { pendingAgentHookBirthProof } from '../../../agent-hooks/installation/agent-hook-birth-proof-pending'
 import { isAgentStatusHooksEnabledForAgent } from '../../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import { getClaudeAgentViewService } from '../../../claude/agent-view/agent-view-service'
 import { probeRecentClaudeCliVersion } from '../../../claude/cli-capabilities/claude-hook-event-versions'
@@ -16,10 +17,13 @@ export async function runClaudeProfileSetup(input: {
   runSetup?: typeof runClaudeProfileSetupInWorker
 }): Promise<ClaudeProfileSetupReport> {
   const { dataRoot, profile } = input
-  const hooksOn = (): boolean => isAgentStatusHooksEnabledForAgent(input.getSettings(), 'claude')
-  const claudeVersion = hooksOn() ? await probeRecentClaudeCliVersion(resolveClaudeCommand()) : null
-  // Re-read after the probe: a Remove may have landed while it ran.
-  const hooks = hooksOn()
+  const birthProof = pendingAgentHookBirthProof()
+  if (birthProof) {
+    // A profile created by this launch has no route yet; never read it as install-by-default or as off.
+    await birthProof
+  }
+  const hooks = isAgentStatusHooksEnabledForAgent(input.getSettings(), 'claude')
+  const claudeVersion = hooks ? await probeRecentClaudeCliVersion(resolveClaudeCommand()) : null
   const report = await (input.runSetup ?? runClaudeProfileSetupInWorker)({
     dataRoot,
     profile,
@@ -28,12 +32,6 @@ export async function runClaudeProfileSetup(input: {
     hooks,
     claudeVersion: claudeVersion ?? undefined
   })
-  // A Remove during setup already ran, so take back what the worker just wrote.
-  if (hooks && !hooksOn()) {
-    // Lazy: the hook installer stays off the startup module graph (#51052).
-    const { claudeHookService } = await import('../../../claude/hook-service')
-    claudeHookService.removeProfileHooks(profile.home)
-  }
   if (report.outcome === 'prepared') {
     await getClaudeAgentViewService(dataRoot).prepareProfile(profile.home)
   }

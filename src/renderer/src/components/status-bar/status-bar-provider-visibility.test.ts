@@ -81,6 +81,7 @@ function usageSettings(overrides: Partial<UsageProviderSettings> = {}): UsagePro
     opencodeGoApiKeyConfigured: false,
     grokAuthConfigured: false,
     cursorAuthConfigured: false,
+    copilotAuthConfigured: false,
     zcodePlanApiKeyConfigured: false,
     ...overrides
   }

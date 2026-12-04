@@ -1,3 +1,4 @@
+import { attachClientSessionTabSelectionStore } from '../client/navigation/client-session-tab-selection-persistence'
 import { HEADLESS_RUNTIME_WINDOW_ID } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { collectLocalSavedStructuredAgentSessionIds } from '../agent-session/lifecycle/saved-structured-agent-session-restoration'
 import type {
@@ -234,7 +235,7 @@ export abstract class OrcaRuntimeWithStateFields extends OrcaRuntimeWithBotSessi
       showRepo: (selector) => this.showRepo(selector),
       showManagedWorktree: (selector, hostId) => this.showManagedWorktree(selector, hostId)
     })
-    this.clientSessionTabSelections.attachStore(store)
+    attachClientSessionTabSelectionStore(this.clientSessionTabSelections, store)
     this.orchestrationEnvironmentTransport = deps?.orchestrationEnvironmentTransport ?? null
     this.workspaceSleepPlatform = deps?.workspaceSleepPlatform ?? null
     this.orchestrationFederation = new LazyRuntimeOrchestrationFederation(

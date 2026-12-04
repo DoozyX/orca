@@ -57,6 +57,8 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
 
   // Cache loaded profiles to avoid a second keychain/storage pass on cold start.
   const primedHostsRef = useRef<Map<string, HostProfile>>(new Map())
+  // Remember hosts that connected this session so manual Retry does not demote them to cold Tailnet dormancy.
+  const previouslyConnectedHostsRef = useRef<Set<string>>(new Set())
 
   const notifyHostState = (hostId: string, state: ConnectionState) =>
     notifyHostStateListeners(stateListenersRef.current, hostId, state)
@@ -78,6 +80,9 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
     }
     if (options.forgetPrimedHost) {
       primedHostsRef.current.delete(hostId)
+      if (!options.preserveAcquisitions) {
+        previouslyConnectedHostsRef.current.delete(hostId)
+      }
     }
     entry?.unsubState()
     entry?.unsubConnectionPath()
@@ -99,6 +104,7 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
           pendingOpens: pendingOpensRef.current,
           pendingAcquisitions: pendingAcquisitionsRef.current,
           primedHosts: primedHostsRef.current,
+          previouslyConnectedHosts: previouslyConnectedHostsRef.current,
           retryScheduler,
           notifyHostState,
           notifyAllHosts
@@ -254,6 +260,9 @@ export function RpcClientProvider({ children }: { children: ReactNode }) {
       const savedRefCount = acquisitionsRef.current.count(hostId)
       manualDemandRef.current.add(hostId)
       if (entry) {
+        if (entry.client.getLastConnectedAt() !== null) {
+          previouslyConnectedHostsRef.current.add(hostId)
+        }
         entry.unsubState()
         entry.unsubConnectionPath()
         entry.client.close()

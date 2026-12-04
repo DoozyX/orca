@@ -67,3 +67,23 @@ export function normalizePersistedMobileClientTabSelections(
   }
   return normalized
 }
+
+/** Restores saved selections, then persists later changes through the store. */
+export function attachClientSessionTabSelectionStore(
+  selections: {
+    hydrate: (persisted: PersistedMobileClientTabSelections) => void
+    setPersistListener: (listener: (state: PersistedMobileClientTabSelections) => void) => void
+  },
+  store: {
+    getMobileClientTabSelections?: () => PersistedMobileClientTabSelections | null | undefined
+    setMobileClientTabSelections?: (state: PersistedMobileClientTabSelections) => void
+  } | null
+): void {
+  const persisted = store?.getMobileClientTabSelections?.()
+  if (persisted) {
+    selections.hydrate(persisted)
+  }
+  selections.setPersistListener((state) => {
+    store?.setMobileClientTabSelections?.(state)
+  })
+}

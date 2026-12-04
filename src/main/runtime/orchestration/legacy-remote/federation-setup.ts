@@ -1,5 +1,6 @@
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import type { OrchestrationDb } from '../db/orchestration-db'
+import { agentStartupBlockedMessage } from '../../terminal/wait/agent-startup-blocked-message'
 import {
   applyWaitForSetupOutcome,
   type WorkerSetupReceipt
@@ -71,6 +72,18 @@ export async function waitForFederatedAgentReady(
   stage.terminalHandle = ready.handle
   persistFederatedSetupWaitOutcome({ ...stage, wait: ready.wait })
   return ready.wait
+}
+
+export async function federatedAgentNotReadyError(
+  runtime: OrcaRuntimeService,
+  terminalHandle: string,
+  wait: RuntimeTerminalWait
+): Promise<Error> {
+  return new Error(
+    wait.blockedReason
+      ? await agentStartupBlockedMessage(runtime, terminalHandle, wait.blockedReason)
+      : `Agent did not become ready (${wait.status}).`
+  )
 }
 
 export function monitorFederatedSetup(

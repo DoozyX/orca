@@ -6,7 +6,10 @@ import { useResetCountdownClock } from '@/components/status-bar/usage/useResetCo
 import { useTranslate } from '@/i18n/use-translate'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { UsagePercentageDisplay } from '../../../../../shared/agent-usage/display/usage-percentage-display'
-import { getUsageWindowSections } from '../../../../../shared/agent-usage/display/usage-provider-windows'
+import {
+  getUsageWindowSections,
+  hasUsageData
+} from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { getUsageRosterRowState } from './usage-roster-row-state'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
 import { providerPrimaryMaxUsed } from './usage-headline-sections'
@@ -145,7 +148,7 @@ export function UsageRosterPanel({
       <div className="max-h-[360px] overflow-y-auto scrollbar-sleek">
         {sorted.map((entry) => {
           const p = entryRateLimits(entry)
-          const hasAnyWindow = getUsageWindowSections(p).some((section) => Boolean(section.window))
+          const hasAnyWindow = hasUsageData(p)
           const state = getUsageRosterRowState(p, hasAnyWindow, t)
           const showSignInAction =
             actionsAvailable && state.kind === 'sign-in' && canSignIn(p.provider)
