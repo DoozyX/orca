@@ -26,6 +26,7 @@ import { claudeAssignedWorktreeMatcher } from './claude-pane-assigned-account'
 import type { AppState } from '@/store/types'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { TerminalTab } from '../../../../../../shared/workspace-layout/terminal-tab-types'
+import { ownWorkspaceEntries } from '@/lib/workspace/ownership/own-workspace-entries'
 
 export type ClaudeSessionMoveCandidate = {
   ptyId: string
@@ -101,7 +102,7 @@ export function* localClaudePanes(
 ): Generator<LocalClaudePane> {
   const isLaneInScope = getCodexAccountSwitchLaneMatcher({ owner, target })
   const hasAssignedAccount = claudeAssignedWorktreeMatcher(state)
-  for (const [worktreeId, tabs] of Object.entries(state.tabsByWorktree)) {
+  for (const [worktreeId, tabs] of ownWorkspaceEntries(state.tabsByWorktree)) {
     // Why: a group or project pins this worktree's account, so the global selection never reaches it.
     if (hasAssignedAccount(worktreeId)) {
       continue

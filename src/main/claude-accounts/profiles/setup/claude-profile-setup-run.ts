@@ -1,4 +1,3 @@
-import { pendingAgentHookBirthProof } from '../../../agent-hooks/installation/agent-hook-birth-proof-pending'
 import { isAgentStatusHooksEnabledForAgent } from '../../../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import { getClaudeAgentViewService } from '../../../claude/agent-view/agent-view-service'
 import { probeRecentClaudeCliVersion } from '../../../claude/cli-capabilities/claude-hook-event-versions'
@@ -17,11 +16,6 @@ export async function runClaudeProfileSetup(input: {
   runSetup?: typeof runClaudeProfileSetupInWorker
 }): Promise<ClaudeProfileSetupReport> {
   const { dataRoot, profile } = input
-  const birthProof = pendingAgentHookBirthProof()
-  if (birthProof) {
-    // A profile created by this launch has no route yet; never read it as install-by-default or as off.
-    await birthProof
-  }
   const hooks = isAgentStatusHooksEnabledForAgent(input.getSettings(), 'claude')
   const claudeVersion = hooks ? await probeRecentClaudeCliVersion(resolveClaudeCommand()) : null
   const report = await (input.runSetup ?? runClaudeProfileSetupInWorker)({

@@ -25,6 +25,7 @@ export const ORCHESTRATION_HANDLER_KEYS = [
   'orchestration dispatch',
   'orchestration ask',
   'orchestration dispatch-show',
+  'orchestration brief',
   'orchestration coordinator-start',
   'orchestration coordinator-stop',
   'orchestration request-show',

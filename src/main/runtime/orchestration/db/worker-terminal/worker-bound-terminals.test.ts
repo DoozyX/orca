@@ -246,6 +246,18 @@ describe('terminals bound to a worker', () => {
     expect(closed).toEqual([second.setup.terminalHandle, first.setup.terminalHandle])
   })
 
+  it('a handle reminted after the dispatch was bound moves the dispatch rows with it', () => {
+    const worker = startWorker(botChat)
+    db.rebindWorkerTerminalResourceHandle({
+      dispatchId: worker.dispatchId,
+      fromHandle: worker.agentHandle,
+      toHandle: 'term_reminted',
+      processIncarnation: 'pty-live:22222222-2222-4222-8222-222222222222'
+    })
+    expect(db.getDispatchContextById(worker.dispatchId)?.assignee_handle).toBe('term_reminted')
+    expect(db.getWorkerDispatch(worker.dispatchId)?.agent_terminal_handle).toBe('term_reminted')
+  })
+
   it('closes bound terminals found by their pane after Orca reminted their handles', async () => {
     const worker = startWorker(botChat)
     const { runtime, closed, remint } = host(worker)
