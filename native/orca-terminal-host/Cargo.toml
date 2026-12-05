@@ -30,3 +30,7 @@ unimplemented = "deny"
 undocumented_unsafe_blocks = "deny"
 mem_forget = "deny"
 rc_mutex = "deny"
+
+# macOS 27 rejects a stripped proc-macro dylib (mis-aligned LINKEDIT).
+[profile.release.build-override]
+strip = false
