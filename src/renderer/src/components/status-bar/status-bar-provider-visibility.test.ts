@@ -76,6 +76,7 @@ function usageSettings(overrides: Partial<UsageProviderSettings> = {}): UsagePro
     codexManagedAccounts: [],
     claudeManagedAccounts: [],
     opencodeSessionCookie: '',
+    geminiCliOAuthEnabled: false,
     minimaxCookieConfigured: false,
     minimaxApiKeyConfigured: false,
     opencodeGoApiKeyConfigured: false,
@@ -376,6 +377,7 @@ describe('isUsageEmptyState', () => {
       isUsageEmptyState(
         {
           claude: provider('unavailable', { provider: 'claude' }),
+          gemini: provider('unavailable', { provider: 'gemini' }),
           codex: provider('unavailable', { provider: 'codex' }),
           opencodeGo: provider('unavailable', { provider: 'opencode-go' }),
           kimi: provider('unavailable', { provider: 'kimi' }),
@@ -393,6 +395,7 @@ describe('isUsageEmptyState', () => {
       isUsageEmptyState(
         {
           claude: provider('fetching', { provider: 'claude' }),
+          gemini: provider('fetching', { provider: 'gemini' }),
           codex: provider('fetching', { provider: 'codex' }),
           opencodeGo: provider('unavailable', { provider: 'opencode-go' }),
           kimi: provider('unavailable', { provider: 'kimi' }),
@@ -411,6 +414,7 @@ describe('isUsageEmptyState', () => {
       isUsageEmptyState(
         {
           claude: provider('unavailable', { provider: 'claude' }),
+          gemini: provider('unavailable', { provider: 'gemini' }),
           codex: provider('unavailable', { provider: 'codex' }),
           opencodeGo: provider('unavailable', { provider: 'opencode-go' }),
           kimi: provider('unavailable', { provider: 'kimi' }),
@@ -442,6 +446,7 @@ describe('isUsageEmptyState', () => {
   it('shows the setup CTA for a loaded profile with no configured usage provider', () => {
     const settledProviders = {
       claude: provider('unavailable', { provider: 'claude' }),
+      gemini: provider('unavailable', { provider: 'gemini' }),
       codex: provider('unavailable', { provider: 'codex' }),
       opencodeGo: provider('unavailable', { provider: 'opencode-go' }),
       kimi: provider('unavailable', { provider: 'kimi' }),

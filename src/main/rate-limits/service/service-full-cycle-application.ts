@@ -1,5 +1,5 @@
 import { RateLimitServiceFullCyclePreparation } from './service-full-cycle-preparation'
-import { isZcodeUsageCredentialCurrent } from '../providers/zcode/zcode-usage-credentials'
+import { reconcileZcodeUsageCredential } from '../providers/zcode/zcode-usage-credentials'
 import { settleSiblingProviderResult } from './service-sibling-provider-result'
 import { hasSameUsageIdentity } from './service-usage-identity-continuity'
 import { hasKnownProvenanceChange } from './service-result-policy'
@@ -81,6 +81,7 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
       miniMaxGeneration,
       miniMaxDisabled,
       grokDisabled,
+      geminiDisabled,
       cursorDisabled,
       ompDisabled,
       zcodeConfigChanged,
@@ -90,6 +91,7 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
       providerSignals,
       results: [claudeResult, codexResult, opencodeGoResult, kimiResult, miniMaxResult],
       grokResultPromise,
+      geminiResultPromise,
       cursorResultPromise,
       ompResultPromise,
       zcodeResultPromise
@@ -203,55 +205,52 @@ export abstract class RateLimitServiceFullCycleApplication extends RateLimitServ
             reading: this.state.codex
           }
         : null
-    const [grokSettled, cursorSettled, ompSettled, zcodeSettled] = await Promise.all([
-      grokResultPromise,
-      cursorResultPromise,
-      ompResultPromise,
-      zcodeResultPromise
-    ])
+    const [grokSettled, geminiSettled, cursorSettled, ompSettled, zcodeSettled] = await Promise.all(
+      [
+        grokResultPromise,
+        geminiResultPromise,
+        cursorResultPromise,
+        ompResultPromise,
+        zcodeResultPromise
+      ]
+    )
     if (signal.aborted) {
       deepseekTask.restoreIfAborted()
       return
     }
     const shouldApplyGrok = !grokDisabled && isCurrent('grok')
+    const shouldApplyGemini = !geminiDisabled && isCurrent('gemini')
     const shouldApplyCursor = !cursorDisabled && isCurrent('cursor')
     const shouldApplyOmp = !ompDisabled && isCurrent('omp')
     const shouldApplyZcode =
       !zcodeSkipped && isCurrent('zcode') && zcodeGeneration === this.zcodeFetchGeneration
     const grok = settleSiblingProviderResult('grok', grokSettled)
+    const gemini = settleSiblingProviderResult('gemini', geminiSettled)
     const cursor = settleSiblingProviderResult('cursor', cursorSettled)
     const omp = settleSiblingProviderResult('omp', ompSettled)
     const settledZcode = settleSiblingProviderResult('zcode', zcodeSettled)
-    const zcode =
-      shouldApplyZcode && !isZcodeUsageCredentialCurrent(settledZcode)
-        ? {
-            ...settledZcode,
-            status: 'unavailable' as const,
-            session: null,
-            weekly: null,
-            monthly: null,
-            error: 'ZCode Coding Plan account changed during refresh'
-          }
-        : settledZcode
+    const zcode = shouldApplyZcode ? reconcileZcodeUsageCredential(settledZcode) : settledZcode
     // Discard Cursor stale usage only for a known account change; unidentified transient failures retain their last reading.
     const cursorAccountChanged = hasKnownProvenanceChange(previousState.cursor, cursor)
     const ompModelMatches = hasSameUsageIdentity('modelIdentity', previousState.omp, omp)
     const sameZcodeAccount = hasSameUsageIdentity('authProvenance', previousState.zcode, zcode)
-    if (shouldApplyGrok) {
-      this.trackActiveFailureStreak('grok', grok)
-    }
-    if (shouldApplyCursor) {
-      this.trackActiveFailureStreak('cursor', cursor)
-    }
-    if (shouldApplyOmp) {
-      this.trackActiveFailureStreak('omp', omp)
-    }
-    if (shouldApplyZcode) {
-      this.trackActiveFailureStreak('zcode', zcode)
+    for (const [provider, applies, result] of [
+      ['grok', shouldApplyGrok, grok],
+      ['gemini', shouldApplyGemini, gemini],
+      ['cursor', shouldApplyCursor, cursor],
+      ['omp', shouldApplyOmp, omp],
+      ['zcode', shouldApplyZcode, zcode]
+    ] as const) {
+      if (applies) {
+        this.trackActiveFailureStreak(provider, result)
+      }
     }
     this.updateState({
       ...this.state,
       grok: shouldApplyGrok ? this.applyStalePolicy(grok, previousState.grok) : this.state.grok,
+      gemini: shouldApplyGemini
+        ? this.applyStalePolicy(gemini, previousState.gemini)
+        : this.state.gemini,
       cursor: shouldApplyCursor
         ? cursorAccountChanged
           ? cursor

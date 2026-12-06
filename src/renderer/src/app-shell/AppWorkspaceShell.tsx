@@ -10,7 +10,6 @@ import { pendingCreationOpensNativeChat } from '@/lib/workspace/creation/pending
 import { showsFloatingRightSidebarToggle } from '@/components/right-sidebar/visibility/right-sidebar-visibility'
 import Sidebar from '../components/sidebar/index'
 import { AppRail } from '../components/app-rail/AppRail'
-import { APP_RAIL_WIDTH } from '../components/app-rail/app-rail-layout'
 import RightSidebar from '../components/right-sidebar/RightSidebar'
 import { SharedBotPendingPage } from '../components/bots/SharedBotPendingPage'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
@@ -23,6 +22,7 @@ import { useRailPageFocusRecovery } from './chrome/use-rail-page-focus-recovery'
 import { RightSidebarToggle } from './chrome/RightSidebarToggle'
 import { TitlebarMainStrip } from './chrome/TitlebarMainStrip'
 import type { AppChromeLayout } from './chrome/use-app-chrome-layout'
+import type { LeftSidebarStyleVariables } from './appearance/left-sidebar-appearance'
 import type { FloatingWorkspacePanelState } from '../components/floating-terminal/workspace/use-floating-workspace-panel'
 
 // Skips the shell render each workspace switch causes; its props only change on toggle.
@@ -195,6 +195,13 @@ export function AppWorkspaceShell(props: {
     [setOpenWithFocus]
   )
 
+  const roundContentLeftCorners = layout.showSidebar && layout.sidebarOpen
+  const leftSidebarBackdropColor = layout.leftSidebarStyle?.['--worktree-sidebar']
+  const workspaceShellRowStyle: LeftSidebarStyleVariables | undefined =
+    roundContentLeftCorners && leftSidebarBackdropColor
+      ? { '--workspace-left-corner-backdrop': leftSidebarBackdropColor }
+      : undefined
+
   return (
     // Avoid active-worktree reset keys that remount whole surfaces during wake.
     <RecoverableRenderErrorBoundary
@@ -207,10 +214,7 @@ export function AppWorkspaceShell(props: {
         'The app is still running. Retry the shell or use the menu to report the crash details.'
       )}
     >
-      <div
-        className="flex flex-row flex-1 min-h-0 overflow-hidden"
-        data-rail-page-active={layout.listHiddenByRailPage ? '' : undefined}
-      >
+      <div className="flex flex-row flex-1 min-h-0 overflow-hidden">
         {/* Keep the non-workspace titlebar from spanning the right sidebar. */}
         <div className="flex flex-col flex-1 min-w-0 min-h-0">
           {/* Workspace tab groups reach the top; other pages retain the titlebar. */}
@@ -223,7 +227,7 @@ export function AppWorkspaceShell(props: {
                 style={
                   layout.listHiddenByRailPage && layout.savedSidebarOpen
                     ? {
-                        width: APP_RAIL_WIDTH + layout.sidebarWidth,
+                        width: layout.appRailWidth + layout.sidebarWidth,
                         alignSelf: 'stretch',
                         marginRight: 0
                       }
@@ -235,7 +239,12 @@ export function AppWorkspaceShell(props: {
               {titlebarMainStrip}
             </div>
           ) : null}
-          <div className="flex flex-row flex-1 min-h-0 overflow-hidden">
+          <div
+            className={`flex flex-row flex-1 min-h-0 overflow-hidden${
+              roundContentLeftCorners ? ' workspace-shell-row-rounded-left' : ''
+            }`}
+            style={workspaceShellRowStyle}
+          >
             <AppShellLeftColumn
               layout={layout}
               titlebarLeftControls={titlebarLeftControls}
@@ -248,7 +257,9 @@ export function AppWorkspaceShell(props: {
               list={<WorktreeSidebar layout={layout} scrollRefs={sidebarScrollRefs} />}
             />
             <div
-              className="flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden"
+              className={`flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden${
+                roundContentLeftCorners ? ' workspace-shell-content-rounded-left' : ''
+              }`}
               data-workspace-shell-content=""
             >
               {/* Every page sits under the top bar; window controls and board sheets rely on it. */}

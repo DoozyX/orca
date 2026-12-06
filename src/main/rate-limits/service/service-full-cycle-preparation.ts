@@ -128,6 +128,7 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
     const miniMaxDisabled = isBlocked('minimax')
     const grokDisabled = isBlocked('grok')
     const grokAuthReadResult = grokDisabled ? null : readGrokAuthSession()
+    const geminiDisabled = isBlocked('gemini')
     const cursorDisabled = isBlocked('cursor')
     const ompDisabled = isBlocked('omp')
     const zcodeSkipped = zcodeBlockedBeforeProbe || zcodeMissingCredential || isBlocked('zcode')
@@ -185,6 +186,7 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
         miniMaxDisabled,
         miniMaxConfigChanged,
         grokDisabled,
+        geminiDisabled,
         cursorDisabled,
         ompDisabled,
         zcodeSkipped,
@@ -253,6 +255,8 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       miniMaxConfigResult,
       grokDisabled,
       grokAuthReadResult,
+      geminiDisabled,
+      geminiCliOAuthEnabled: this.geminiCliOAuthEnabledResolver?.() ?? false,
       cursorDisabled,
       onCursorAuthConfigured: (configured) => {
         this.cursorAuthConfigured = configured
@@ -292,6 +296,7 @@ export abstract class RateLimitServiceFullCyclePreparation extends RateLimitServ
       miniMaxGeneration,
       miniMaxDisabled,
       grokDisabled,
+      geminiDisabled,
       cursorDisabled,
       ompDisabled,
       zcodeConfigChanged,

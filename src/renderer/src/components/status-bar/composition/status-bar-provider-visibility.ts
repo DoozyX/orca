@@ -8,7 +8,10 @@ import type {
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { hasUsageData } from '../../../../../shared/agent-usage/display/usage-provider-windows'
 
-export type UsageProviderSettings = Pick<GlobalSettings, 'opencodeSessionCookie'> & {
+export type UsageProviderSettings = Pick<
+  GlobalSettings,
+  'opencodeSessionCookie' | 'geminiCliOAuthEnabled'
+> & {
   claudeManagedAccounts: (ClaudeManagedAccountSummary | ClaudeManagedAccount)[]
   codexManagedAccounts: (CodexManagedAccountSummary | CodexManagedAccount)[]
   // Why: MiniMax/Grok sign-in live on disk, not in settings; main sets these each poll.
@@ -27,6 +30,7 @@ export type UsageProviderSettings = Pick<GlobalSettings, 'opencodeSessionCookie'
 export type UsageProviderSnapshots = {
   claude: ProviderRateLimits | null | undefined
   codex: ProviderRateLimits | null | undefined
+  gemini: ProviderRateLimits | null | undefined
   opencodeGo: ProviderRateLimits | null | undefined
   kimi: ProviderRateLimits | null | undefined
   minimax: ProviderRateLimits | null | undefined
@@ -66,6 +70,7 @@ export function hasUsageProviderSettings(
   return Boolean(
     (settings?.codexManagedAccounts?.length ?? 0) > 0 ||
     (settings?.claudeManagedAccounts?.length ?? 0) > 0 ||
+    settings?.geminiCliOAuthEnabled === true ||
     Boolean(settings?.opencodeSessionCookie?.trim()) ||
     settings?.opencodeGoApiKeyConfigured === true ||
     settings?.minimaxCookieConfigured === true ||
@@ -90,6 +95,9 @@ export function hasUsageProviderSettingsForProvider(
   }
   if (providerId === 'codex') {
     return (settings.codexManagedAccounts?.length ?? 0) > 0
+  }
+  if (providerId === 'gemini') {
+    return settings.geminiCliOAuthEnabled === true
   }
   if (providerId === 'opencode-go') {
     return (
@@ -125,7 +133,9 @@ export function createPendingProviderSnapshot(providerId: UsageProviderId): Prov
     weekly: null,
     ...(providerId === 'opencode-go' ? { monthly: null } : {}),
     // Bucket-backed providers need bucket-shaped pending skeletons to avoid layout changes on their first reading.
-    ...(providerId === 'cursor' || providerId === 'copilot' ? { buckets: [] } : {}),
+    ...(providerId === 'gemini' || providerId === 'cursor' || providerId === 'copilot'
+      ? { buckets: [] }
+      : {}),
     updatedAt: 0,
     error: null,
     status: 'fetching'
@@ -158,6 +168,7 @@ export function isUsageEmptyState(
   if (
     isProviderSnapshotPending(providers.claude) ||
     isProviderSnapshotPending(providers.codex) ||
+    isProviderSnapshotPending(providers.gemini) ||
     isProviderSnapshotPending(providers.opencodeGo) ||
     isProviderSnapshotPending(providers.kimi) ||
     isProviderSnapshotPending(providers.minimax) ||
@@ -178,6 +189,7 @@ export function isUsageEmptyState(
     !hasUsageProviderSettings(settings) &&
     !isProviderConfigured(providers.claude) &&
     !isProviderConfigured(providers.codex) &&
+    !isProviderConfigured(providers.gemini) &&
     !isProviderConfigured(providers.opencodeGo) &&
     !isProviderConfigured(providers.kimi) &&
     !isProviderConfigured(providers.minimax) &&

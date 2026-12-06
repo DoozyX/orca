@@ -74,6 +74,7 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
     const byProvider: Record<ActiveRateLimitProvider, ProviderRateLimits | null> = {
       claude: this.state.claude,
       codex: this.state.codex,
+      gemini: this.state.gemini,
       'opencode-go': this.state.opencodeGo,
       kimi: this.state.kimi,
       minimax: this.state.minimax,
@@ -90,10 +91,7 @@ export abstract class RateLimitServicePolling extends RateLimitServiceFetchQueue
     return Object.entries(byProvider)
       .filter(([provider]) => this.isProviderActiveForPolling(provider as ActiveRateLimitProvider))
       .filter(([provider]) => provider !== 'claude' || this.isClaudeOAuthUsageEnabled())
-      .map(([provider, limits]) => ({
-        provider: provider as ActiveRateLimitProvider,
-        limits
-      }))
+      .map(([provider, limits]) => ({ provider: provider as ActiveRateLimitProvider, limits }))
   }
 
   /** When a provider's reading was last checked; Claude counts its last completed check. */

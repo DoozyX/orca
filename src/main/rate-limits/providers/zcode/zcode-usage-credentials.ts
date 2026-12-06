@@ -140,3 +140,18 @@ export function isZcodeUsageCredentialCurrent(usage: ProviderRateLimits): boolea
     current.credentials.authProvenance === usage.usageMetadata.authProvenance
   )
 }
+
+/** Replaces a reading taken with credentials that no longer match the CLI's current account. */
+export function reconcileZcodeUsageCredential(usage: ProviderRateLimits): ProviderRateLimits {
+  if (isZcodeUsageCredentialCurrent(usage)) {
+    return usage
+  }
+  return {
+    ...usage,
+    status: 'unavailable',
+    session: null,
+    weekly: null,
+    monthly: null,
+    error: 'ZCode Coding Plan account changed during refresh'
+  }
+}

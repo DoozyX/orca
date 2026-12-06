@@ -8,6 +8,7 @@ import type { ClaudeRuntimeAuthPreparation } from '../../claude-accounts/runtime
 import type { GrokAuthReadResult } from '../providers/grok/grok-auth'
 import type { OpenCodeGoApiKeyResolution } from '../providers/opencode-go/opencode-go-api-key-source'
 import { providerDisabledUsageSnapshot } from './disabled-usage-snapshot'
+import { startCursorUsageFetch } from './service-full-cycle-cursor-fetch'
 import {
   settleSiblingProviderFetch,
   type SettledProviderResult
@@ -132,6 +133,8 @@ export type StartFullCycleProviderFetchesArgs = {
   miniMaxConfigResult: MiniMaxResolvedConfig
   grokDisabled: boolean
   grokAuthReadResult: GrokAuthReadResult | null
+  geminiDisabled: boolean
+  geminiCliOAuthEnabled: boolean
   cursorDisabled: boolean
   onCursorAuthConfigured: (configured: boolean) => void
   ompDisabled: boolean
@@ -151,6 +154,7 @@ export type StartedFullCycleProviderFetches = {
     ]
   >
   grokResultPromise: Promise<SettledProviderResult>
+  geminiResultPromise: Promise<SettledProviderResult>
   cursorResultPromise: Promise<SettledProviderResult>
   ompResultPromise: Promise<SettledProviderResult>
   zcodeResultPromise: Promise<SettledProviderResult>
@@ -167,32 +171,13 @@ export function startFullCycleProviderFetches(
   const cursorSignal = boundSignal('cursor')
   const zcodeSignal = boundSignal('zcode')
   const grokSignal = boundSignal('grok')
+  const geminiSignal = boundSignal('gemini')
   const ompSignal = boundSignal('omp')
   const codexSignal = boundSignal('codex')
   const opencodeSignal = boundSignal('opencode-go')
   const miniMaxSignal = boundSignal('minimax')
 
-  // Async Keychain/worker DB reads must not delay other providers.
-  const cursorResultPromise = settleSiblingProviderFetch(
-    args.cursorDisabled
-      ? Promise.resolve(providerDisabledUsageSnapshot('cursor'))
-      : Promise.all([
-          import('../providers/cursor/cursor-auth'),
-          import('../providers/cursor/cursor-fetcher')
-        ]).then(async ([{ readCursorAuthSession }, { fetchCursorRateLimits }]) => {
-          if (cursorSignal.aborted) {
-            return providerDisabledUsageSnapshot('cursor')
-          }
-          const authReadResult = await readCursorAuthSession({
-            retryLinuxKeyringError: args.force === true
-          })
-          if (cursorSignal.aborted) {
-            return providerDisabledUsageSnapshot('cursor')
-          }
-          args.onCursorAuthConfigured(authReadResult.status === 'ok')
-          return fetchCursorRateLimits({ signal: cursorSignal, authReadResult })
-        })
-  )
+  const cursorResultPromise = startCursorUsageFetch(args, cursorSignal)
 
   const zcodeResultPromise = settleSiblingProviderFetch(
     args.zcodeSkipped
@@ -229,6 +214,16 @@ export function startFullCycleProviderFetches(
           ompSignal.aborted
             ? providerDisabledUsageSnapshot('omp')
             : fetchOmpRateLimits({ signal: ompSignal })
+        )
+  )
+
+  const geminiResultPromise = settleSiblingProviderFetch(
+    args.geminiDisabled
+      ? Promise.resolve(providerDisabledUsageSnapshot('gemini'))
+      : import('../providers/gemini/gemini-usage-fetcher').then(({ fetchGeminiRateLimits }) =>
+          geminiSignal.aborted
+            ? providerDisabledUsageSnapshot('gemini')
+            : fetchGeminiRateLimits(args.geminiCliOAuthEnabled, geminiSignal)
         )
   )
 
@@ -308,6 +303,7 @@ export function startFullCycleProviderFetches(
   return {
     resultsPromise,
     grokResultPromise,
+    geminiResultPromise,
     cursorResultPromise,
     ompResultPromise,
     zcodeResultPromise
