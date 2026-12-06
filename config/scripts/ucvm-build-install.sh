@@ -18,15 +18,17 @@ UNIT_DIR=$HOME/.config/systemd/user
 NODE_GYP_VERSION=11.5.0
 # A failed commit is not retried for this long, so a broken build cannot burn the VM every timer tick.
 RETRY_FAILED_AFTER_SECONDS=21600
-# Tuning knobs for the build unit. Measured peak is 3.45 GiB (renderer build) on this 7 GiB host; a MemoryHigh below the peak throttles the
-# build to a crawl (a 35 minute stall at 3.5G), so MemoryHigh sits above it and MemoryMax is the OOM line.
-BUILD_MEMORY_MAX=${UCVM_BUILD_MEMORY_MAX:-4500M}
-BUILD_MEMORY_HIGH=${UCVM_BUILD_MEMORY_HIGH:-4200M}
+# Tuning knobs for the build unit. Measured peak is 4.4 GiB+ (renderer build, 2026-12-05; it was 3.45 GiB on 2026-11-13 and keeps growing) on this
+# 7 GiB host; a MemoryHigh below the peak throttles the build to a crawl (3h stalls, then the OOM kill), so MemoryHigh sits above it and MemoryMax is the OOM line.
+BUILD_MEMORY_MAX=${UCVM_BUILD_MEMORY_MAX:-6000M}
+BUILD_MEMORY_HIGH=${UCVM_BUILD_MEMORY_HIGH:-5600M}
+# A healthy build takes about 20 minutes; a build still running after this is stalled, and failing it makes the plugin red instead of "building" until the 3h unit timeout.
+BUILD_RUNTIME_MAX_SEC=${UCVM_BUILD_RUNTIME_MAX_SEC:-4500}
 BUILD_SWAP_MAX=${UCVM_BUILD_SWAP_MAX:-0}
 # Rolldown threads each hold chunks in memory; fewer threads trade wall time for a lower peak.
 BUILD_THREADS=${UCVM_BUILD_THREADS:-1}
-# RAM plus free swap the build needs before it starts: the measured 3.45 GiB peak plus a margin; check-memory fails (and is retried every tick) below it.
-BUILD_MIN_HEADROOM_MB=${UCVM_BUILD_MIN_HEADROOM_MB:-4500}
+# RAM plus free swap the build needs before it starts: the measured 4.4 GiB+ peak plus a margin; check-memory fails (and is retried every tick) below it.
+BUILD_MIN_HEADROOM_MB=${UCVM_BUILD_MIN_HEADROOM_MB:-6000}
 
 STEP=start
 TARGET_SHA=
@@ -205,7 +207,7 @@ run_build_unit() {
   systemd-run --user --wait --collect --pipe \
     --unit="orca-ucvm-build-$$" \
     -p MemoryMax="$BUILD_MEMORY_MAX" -p MemoryHigh="$BUILD_MEMORY_HIGH" -p MemorySwapMax="$BUILD_SWAP_MAX" \
-    -p Nice=15 -p OOMScoreAdjust=500 -p IOSchedulingClass=idle -p CPUWeight=10 -p IOWeight=10 \
+    -p RuntimeMaxSec="$BUILD_RUNTIME_MAX_SEC" -p Nice=15 -p OOMScoreAdjust=500 -p IOSchedulingClass=idle -p CPUWeight=10 -p IOWeight=10 \
     --setenv=BUILD_STARTED="$STARTED" \
     --setenv=ROLLDOWN_WORKER_THREADS="$BUILD_THREADS" --setenv=RAYON_NUM_THREADS="$BUILD_THREADS" \
     bash "$BIN_COPY" build-inner 2>&1 || rc=$?
@@ -249,7 +251,7 @@ run() {
   swap_free_mb=$(awk '/^SwapFree:/ {print int($2 / 1024)}' /proc/meminfo)
   [ -n "$(swapon --show --noheadings)" ] || { echo "no active swap: the build needs it on this 7 GiB host (restore /swap.img and its fstab line)" >&2; exit 1; }
   [ $((avail_mb + swap_free_mb)) -ge "$BUILD_MIN_HEADROOM_MB" ] || {
-    echo "only $((avail_mb + swap_free_mb)) MiB of RAM plus free swap (available $avail_mb, swap free $swap_free_mb); the build peaks near 3500 MiB and needs $BUILD_MIN_HEADROOM_MB. Add swap or free memory (top consumers: $(ps -eo rss=,comm= --sort=-rss | head -3 | awk '{printf "%s %dM; ", $2, $1 / 1024}'))" >&2
+    echo "only $((avail_mb + swap_free_mb)) MiB of RAM plus free swap (available $avail_mb, swap free $swap_free_mb); the build peaks above 4400 MiB and needs $BUILD_MIN_HEADROOM_MB. Add swap or free memory (top consumers: $(ps -eo rss=,comm= --sort=-rss | head -3 | awk '{printf "%s %dM; ", $2, $1 / 1024}'))" >&2
     exit 1
   }
   set_step sync-checkout
