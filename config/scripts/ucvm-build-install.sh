@@ -87,7 +87,8 @@ ensure_toolchain() {
     command mv "$TOOLCHAIN/node-$ver-linux-x64" "$node_dir"
     log "installed Node $ver"
   fi
-  export PATH=$node_dir/bin:$PATH
+  # electron-builder's beforePack builds orca-terminal-host with cargo (rustup lives in ~/.cargo/bin, which the systemd user manager's PATH lacks).
+  export PATH=$node_dir/bin:$HOME/.cargo/bin:$PATH
 
   local pv pdir want_integrity got_integrity
   pv=$(pnpm_version)
