@@ -2850,7 +2850,7 @@
         "hooks": "Hooks & cleanup",
         "worktrees": "Worktrees & files",
         "hosts": "Hosts & runtime",
-        "agents": "Agent trust & browser",
+        "agents": "Agents, accounts & browser",
         "mcp": "MCP servers",
         "sourceControl": "Source Control & GitHub",
         "memberCount_one": "{{count}} member",
@@ -2870,7 +2870,7 @@
         "workspaceHostsGroupDesc": "Host-specific checkouts, worktree defaults, and local preferences.",
         "worktreesDesc": "Shared paths, sparse checkout presets, and formatter",
         "hostsDesc": "Host setups and local runtime preferences",
-        "agentsDesc": "Folder trust policy and shared browser profile",
+        "agentsDesc": "Folder trust policy, Claude account, and shared browser profile",
         "sourceControlDesc": "Fork sync, GitHub account, and AI commit settings"
       },
       "general": {

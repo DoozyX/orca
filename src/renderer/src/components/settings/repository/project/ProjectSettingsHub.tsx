@@ -67,7 +67,7 @@ export function getProjectSubPageTitle(subpage: ProjectSettingsSubpage, t: Trans
     case 'hosts':
       return t('settings.project.hub.hosts', 'Hosts & runtime')
     case 'agents':
-      return t('settings.project.hub.agents', 'Agent trust & browser')
+      return t('settings.project.hub.agents', 'Agents, accounts & browser')
     case 'mcp':
       return t('settings.project.hub.mcp', 'MCP servers')
     case 'source-control':
@@ -222,10 +222,10 @@ export function ProjectSettingsHub({
         ) : null}
         <SettingsNavigationRow
           icon={<ShieldCheck className="size-4" />}
-          title={t('settings.project.hub.agents', 'Agent trust & browser')}
+          title={t('settings.project.hub.agents', 'Agents, accounts & browser')}
           description={t(
             'settings.project.hub.agentsDesc',
-            'Folder trust policy and shared browser profile'
+            'Folder trust policy, Claude account, and shared browser profile'
           )}
           onClick={() => onOpenSubpage('agents')}
         />
