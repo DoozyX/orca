@@ -1062,7 +1062,7 @@
 2 src/main/rate-limits/providers/omp/omp-usage-fetcher.ts # fork-owned code that predates this ratchet; async follow-up owed
 3 src/main/rate-limits/providers/opencode-go/opencode-go-api-key-source.ts
 1 src/main/rate-limits/providers/opencode-go/opencode-go-usage-source-selection.ts
-4 src/main/rate-limits/providers/zcode/zcode-usage-credentials.ts
+5 src/main/rate-limits/providers/zcode/zcode-usage-credentials.ts # reconcileZcodeUsageCredential wraps the sync credential read so service-full-cycle-application stays under max-lines
 2 src/main/rate-limits/providers/zcode/zcode-usage-fetcher.ts
 1 src/main/rate-limits/service/service-fetch-targets.ts
 1 src/main/rate-limits/service/service-full-cycle-application.ts
