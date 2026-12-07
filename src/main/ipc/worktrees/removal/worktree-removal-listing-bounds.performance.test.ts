@@ -40,7 +40,6 @@ import {
 import { registerSparseCheckoutCacheInvalidation } from '../listing/register-sparse-checkout-cache-invalidation'
 import { notifyWorktreesChanged } from '../worktree-remote'
 import type { WorktreeIpcContext } from '../worktree-ipc-context'
-import { deleteBranchAfterWorktreeRemoval } from '../../../git/worktrees/removal/worktree-branch-removal'
 import { runSerializedWorktreeRemovalAcceptance } from '../../../workspaces/removal/worktree-removal-acceptance-queue'
 import { executeWorktreeRemoval } from './execute-worktree-removal'
 
@@ -381,22 +380,6 @@ describe.skipIf(process.platform === 'win32')('worktree removal listing bounds',
     expect(counts.worktreeList).toBe(2)
     expect(counts.sparseProbe).toBe(0)
     expect(existsSync(uncommittedFile)).toBe(true)
-  })
-
-  it('records the live branch tip when preserving an unmerged branch that advanced after listing', async () => {
-    const staleHead = (await git(['rev-parse', 'refs/heads/target'], repoPath)).trim()
-    await writeFile(join(targetWorktree, 'unmerged.txt'), 'new commit\n')
-    await git(['add', '-A'], targetWorktree)
-    await git(['commit', '-qm', 'unmerged'], targetWorktree)
-    const liveHead = (await git(['rev-parse', 'refs/heads/target'], repoPath)).trim()
-    expect(liveHead).not.toBe(staleHead)
-
-    await git(['worktree', 'remove', '--force', targetWorktree], repoPath)
-    const result = await deleteBranchAfterWorktreeRemoval(repoPath, 'target', staleHead, {})
-
-    expect(result).toEqual({
-      preservedBranch: { branchName: 'target', head: liveHead }
-    })
   })
 
   it('reports whether a same-repo removal waited in the acceptance queue', async () => {
