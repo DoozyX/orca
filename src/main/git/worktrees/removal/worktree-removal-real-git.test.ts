@@ -23,7 +23,7 @@ import { removeTree } from '../../../../shared/file-write/windows-transient-lock
 import {
   doesLinkedWorktreeAdminMatchPath,
   findLinkedWorktreeGitDirectory,
-  isBranchReservedByWorktreeOperation
+  isAnyBranchReservedByWorktreeOperation
 } from '../../../../shared/git/worktrees/git-worktree-admin'
 import { parseWorktreeList } from '../../../../shared/git/worktrees/git-worktree-porcelain-parser'
 import { translateWslOutputPath } from '../../command-runner/host-routing/wsl-path-translation'
@@ -206,11 +206,11 @@ describe('worktree removal against the real Git binary', () => {
     const listed = parseWorktreeList(await git(['worktree', 'list', '--porcelain'], repoPath))
     expect(listed).toHaveLength(2)
     expect(listed.find((row) => areWorktreePathsEqual(row.path, worktreePath))?.branch).toBe('')
-    expect(await isBranchReservedByWorktreeOperation(repoPath, 'feature', listed)).toBe(true)
+    expect(await isAnyBranchReservedByWorktreeOperation(repoPath, ['feature'], listed)).toBe(true)
     await expect(git(['branch', '-d', 'feature'], repoPath)).rejects.toThrow()
 
     await git(['bisect', 'reset', 'HEAD'], worktreePath)
-    expect(await isBranchReservedByWorktreeOperation(repoPath, 'feature', listed)).toBe(false)
+    expect(await isAnyBranchReservedByWorktreeOperation(repoPath, ['feature'], listed)).toBe(false)
     await git(['branch', '-d', 'feature'], repoPath)
   })
 

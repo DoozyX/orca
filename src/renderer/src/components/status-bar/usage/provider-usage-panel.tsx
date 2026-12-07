@@ -7,7 +7,6 @@ import {
   isGroupedUsagePool,
   type PoolGroupLabelIndex
 } from '../../../../../shared/agent-usage/display/grouped-usage-pool'
-import { formatResetDuration } from '../../../../../shared/agent-usage/rate-limits/rate-limit-reset-format'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { ClaudeIcon, MiniMaxIcon, OpenAIIcon, OpenCodeGoIcon } from '../accounts/provider-icons'
 import { translate } from '@/i18n/i18n'
@@ -34,6 +33,7 @@ import { PrepaidBalanceDetails } from './PrepaidBalanceDetails'
 import { formatWindowLabel } from './rate-limit-window-localized-label'
 import { formatPoolCardLabel } from './usage-pool-label'
 import { formatResetsInCaption } from './usage-reset-caption'
+import { formatResetCreditExpiry } from './usage-reset-credit-expiry'
 import { UsageBar, UsageValue } from './usage-meter'
 
 export function formatTimeAgo(ts: number, t: Translate = translate): string {
@@ -49,29 +49,6 @@ export function formatTimeAgo(ts: number, t: Translate = translate): string {
   }
   const hours = Math.floor(mins / 60)
   return t('auto.components.status.bar.tooltip.hoursAgo', '{{hours}}h ago', { hours })
-}
-
-export function formatResetCreditExpiry(
-  expiresAt: number | null | undefined,
-  count: number,
-  t: Translate = translate
-): string | null {
-  if (!expiresAt) {
-    return null
-  }
-  const duration = formatResetDuration(expiresAt - Date.now())
-  if (duration === 'now') {
-    return count > 1
-      ? t('auto.components.status.bar.tooltip.7ec6e030a0', 'Next expires now')
-      : t('auto.components.status.bar.tooltip.d1e442a9e5', 'Expires now')
-  }
-  return count > 1
-    ? t('auto.components.status.bar.tooltip.6cf9eaed10', 'Next expires in {{value0}}', {
-        value0: duration
-      })
-    : t('auto.components.status.bar.tooltip.20ad66aed1', 'Expires in {{value0}}', {
-        value0: duration
-      })
 }
 
 const AGENT_ICON_PROVIDERS = [
@@ -248,6 +225,7 @@ export function ProviderPanel({
   usagePercentageDisplay = 'used',
   embedded = false,
   headerAction,
+  refreshButton,
   usageSignInHint
 }: {
   p: ProviderRateLimits | null
@@ -259,6 +237,7 @@ export function ProviderPanel({
   embedded?: boolean
   /** Rendered at the right of the provider name line, e.g. the Used/Left column toggle. */
   headerAction?: React.ReactNode
+  refreshButton?: React.ReactNode
   usageSignInHint?: string
 }): React.JSX.Element {
   const t = useTranslate()
@@ -302,9 +281,12 @@ export function ProviderPanel({
     return (
       <div className={`text-xs ${className ?? 'w-full'}`}>
         {embedded ? null : (
-          <div className={`flex items-center gap-1.5 font-medium ${textClass}`}>
-            <ProviderIcon provider={p.provider} />
-            {name}
+          <div className="flex items-center justify-between gap-2">
+            <div className={`flex items-center gap-1.5 font-medium ${textClass}`}>
+              <ProviderIcon provider={p.provider} />
+              {name}
+            </div>
+            {refreshButton}
           </div>
         )}
         <div className={embedded ? undefined : 'mt-2'}>
@@ -348,7 +330,10 @@ export function ProviderPanel({
             </div>
             {headerAction}
           </div>
-          <div className={faintClass}>{updatedAgo}</div>
+          <div className={`flex items-center gap-1 ${faintClass}`}>
+            {updatedAgo}
+            {refreshButton}
+          </div>
           {resetCreditCount !== null && resetCreditCount !== undefined ? (
             <div className={mutedClass}>
               {t(

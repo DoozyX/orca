@@ -22,7 +22,8 @@ import {
   CodexResetConfirmation,
   CodexResetCredits
 } from '../../status-bar/accounts/CodexResetCredits'
-import { formatResetCreditExpiry, ProviderIcon } from '../../status-bar/usage/provider-usage-panel'
+import { ProviderIcon } from '../../status-bar/usage/provider-usage-panel'
+import { formatResetCreditExpiry } from '../../status-bar/usage/usage-reset-credit-expiry'
 
 type UsageResult = Extract<AgentSessionAccountUsage, { status: 'ok' }>
 

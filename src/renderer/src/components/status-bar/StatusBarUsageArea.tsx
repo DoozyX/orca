@@ -16,6 +16,7 @@ import { AccountUsageSegment } from './AccountUsageSegment'
 import { AccountUsageDetailsMenu } from './AccountUsageDetailsMenu'
 import { entryRateLimits } from './account-usage-entry'
 import { isUsageUrgent } from './usage/StatusBarProviderSegment'
+import { isUsageDialogTarget } from './usage/ProviderDetailsMenu'
 import { UsageOverflowChip } from './usage/usage-overflow-chip'
 import { getUsageChipDescription } from './usage/UsageErrorAlert'
 import {
@@ -46,10 +47,12 @@ export function StatusBarUsageArea({
     handleManageAccounts,
     handleOpenProviderAccounts,
     handleRefresh,
+    handleRefreshProvider,
     handleUsageDetails,
     handleUsageMenuOpenChange,
     hasVisibleUsageMeters,
     isEmptyUsageState,
+    isProviderRefreshing,
     isRefreshing,
     ownerUsage,
     remoteOwner,
@@ -166,7 +169,18 @@ export function StatusBarUsageArea({
                 collisionPadding={{ top: 8, bottom: 32, left: 8, right: 8 }}
                 variant="picker"
                 className="w-[440px] max-w-[calc(100vw-1rem)]"
-                onPointerDownOutside={usageMenuFocusHandoff.onPointerDownOutside}
+                onInteractOutside={(event) => {
+                  if (isUsageDialogTarget(event.target)) {
+                    event.preventDefault()
+                  }
+                }}
+                onPointerDownOutside={(event) => {
+                  if (isUsageDialogTarget(event.target)) {
+                    event.preventDefault()
+                    return
+                  }
+                  usageMenuFocusHandoff.onPointerDownOutside()
+                }}
                 onCloseAutoFocus={usageMenuFocusHandoff.onCloseAutoFocus}
               >
                 <UsageRosterPanel
@@ -182,18 +196,21 @@ export function StatusBarUsageArea({
                   onStatusBarUsageModeChange={setStatusBarUsageMode}
                   isRefreshing={isRefreshing || anyFetching}
                   onRefresh={handleRefresh}
+                  isProviderRefreshing={isProviderRefreshing}
+                  onRefreshProvider={(provider) => void handleRefreshProvider(provider)}
                   onOpenProvider={handleOpenProviderAccounts}
                   onSignIn={handleOpenProviderAccounts}
                   canSignIn={canSignInFromUsageRow}
                   onManageAccounts={handleManageAccounts}
                   onUsageDetails={handleUsageDetails}
-                  renderRow={(p, rowNode, entry) =>
+                  renderRow={(p, rowNode, entry, renderRowWithAction) =>
                     // Why: a placeholder has nothing to drill into; its row opens the host's accounts.
                     isOwnerNotSetUpPlaceholder(p) ? null : (
                       <AccountUsageDetailsMenu
                         entry={entry}
                         ownerUsage={ownerUsage}
                         row={rowNode}
+                        renderRowWithAction={renderRowWithAction}
                       />
                     )
                   }

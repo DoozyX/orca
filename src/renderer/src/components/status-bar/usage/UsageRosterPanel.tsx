@@ -12,8 +12,10 @@ import {
 } from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { getUsageRosterRowState } from './usage-roster-row-state'
 import type { StatusBarUsageMode } from '../../../../../shared/status-bar/status-bar-usage-mode'
-import { providerPrimaryMaxUsed } from './usage-headline-sections'
+import { providerRosterSortRank } from './usage-headline-sections'
 import { UsageDisplayToggle } from './usage-meter'
+import { UsageProviderRefreshContext } from './ProviderDetailsMenu'
+import { needsUsageRefresh } from './usage-row-actions'
 import { UsageRow } from './UsageRosterRow'
 import { entryRateLimits, providerUsageEntry, type AccountUsageEntry } from '../account-usage-entry'
 
@@ -21,20 +23,17 @@ type ProviderId = ProviderRateLimits['provider']
 const EMPTY_PROVIDERS: ProviderRateLimits[] = []
 
 // Worst-first so the agent nearest a limit sits on top; a stable sort keeps each provider's accounts together.
-function sortEntriesByProviderUsage(
-  entries: AccountUsageEntry[],
-  t: ReturnType<typeof useTranslate>
-): AccountUsageEntry[] {
+function sortEntriesByProviderUsage(entries: AccountUsageEntry[]): AccountUsageEntry[] {
   const providerMaxUsed = new Map<ProviderId, number>()
   for (const entry of entries) {
     const used = Math.max(
-      providerMaxUsed.get(entry.provider) ?? -1,
-      providerPrimaryMaxUsed(entryRateLimits(entry), t)
+      providerMaxUsed.get(entry.provider) ?? -3,
+      providerRosterSortRank(entryRateLimits(entry))
     )
     providerMaxUsed.set(entry.provider, used)
   }
   return [...entries].sort(
-    (a, b) => (providerMaxUsed.get(b.provider) ?? -1) - (providerMaxUsed.get(a.provider) ?? -1)
+    (a, b) => (providerMaxUsed.get(b.provider) ?? -3) - (providerMaxUsed.get(a.provider) ?? -3)
   )
 }
 
@@ -47,6 +46,8 @@ export function UsageRosterPanel({
   onStatusBarUsageModeChange,
   isRefreshing,
   onRefresh,
+  isProviderRefreshing,
+  onRefreshProvider,
   onOpenProvider,
   onSignIn,
   canSignIn,
@@ -62,6 +63,8 @@ export function UsageRosterPanel({
   onStatusBarUsageModeChange: (mode: StatusBarUsageMode) => void
   isRefreshing: boolean
   onRefresh: () => void
+  isProviderRefreshing?: (provider: ProviderId) => boolean
+  onRefreshProvider?: (provider: ProviderId) => void
   onOpenProvider: (provider: ProviderId) => void
   onSignIn: (provider: ProviderId) => void
   canSignIn: (provider: ProviderId) => boolean
@@ -72,7 +75,8 @@ export function UsageRosterPanel({
   renderRow?: (
     p: ProviderRateLimits,
     row: React.ReactNode,
-    entry: AccountUsageEntry
+    entry: AccountUsageEntry,
+    renderRowWithAction: (action: React.ReactNode) => React.ReactNode
   ) => React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
@@ -87,7 +91,18 @@ export function UsageRosterPanel({
     )
   )
   // Why primary-only: a spent Fable/MCP window must not push a healthy provider to the top.
-  const sorted = sortEntriesByProviderUsage(entries, t)
+  const sorted = sortEntriesByProviderUsage(entries)
+
+  const refreshContext = React.useMemo(
+    () =>
+      actionsAvailable && onRefreshProvider
+        ? {
+            onRefreshProvider,
+            isProviderRefreshing: isProviderRefreshing ?? (() => false)
+          }
+        : null,
+    [actionsAvailable, onRefreshProvider, isProviderRefreshing]
+  )
 
   return (
     <div className="@container w-full text-xs">
@@ -153,7 +168,15 @@ export function UsageRosterPanel({
           const showSignInAction =
             actionsAvailable && state.kind === 'sign-in' && canSignIn(p.provider)
           const noteId = state.note ? `${panelId}-note-${entry.key}` : undefined
-          const rowNode = (
+          const providerRefreshing = isProviderRefreshing?.(p.provider) ?? false
+          // Why selected-only: the refresh is per provider, so one button per provider's account group.
+          const showRowRefresh =
+            actionsAvailable &&
+            entry.selected &&
+            !showSignInAction &&
+            Boolean(onRefreshProvider) &&
+            needsUsageRefresh(p, now)
+          const buildRow = (action?: React.ReactNode): React.ReactNode => (
             <UsageRow
               noteId={noteId}
               p={p}
@@ -164,8 +187,12 @@ export function UsageRosterPanel({
               showSignInAction={showSignInAction}
               now={now}
               mode={statusBarUsageMode}
+              onRefresh={showRowRefresh ? () => onRefreshProvider?.(p.provider) : undefined}
+              isRefreshing={providerRefreshing}
+              action={action}
             />
           )
+          const rowNode = buildRow()
           if (showSignInAction) {
             return (
               <DropdownMenuItem
@@ -177,9 +204,13 @@ export function UsageRosterPanel({
               </DropdownMenuItem>
             )
           }
-          const custom = actionsAvailable ? renderRow?.(p, rowNode, entry) : null
+          const custom = actionsAvailable ? renderRow?.(p, rowNode, entry, buildRow) : null
           if (custom) {
-            return <React.Fragment key={entry.key}>{custom}</React.Fragment>
+            return (
+              <UsageProviderRefreshContext.Provider key={entry.key} value={refreshContext}>
+                {custom}
+              </UsageProviderRefreshContext.Provider>
+            )
           }
           return (
             <DropdownMenuItem

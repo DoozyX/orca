@@ -1,5 +1,5 @@
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
-import { formatResetCreditExpiry } from '../usage/provider-usage-panel'
+import { formatResetCreditExpiry } from '../usage/usage-reset-credit-expiry'
 import type { Translate } from '../../../i18n/use-translate'
 
 export function getCodexResetProjection(

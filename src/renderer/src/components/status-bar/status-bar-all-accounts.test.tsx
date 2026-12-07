@@ -30,7 +30,8 @@ vi.mock('./accounts/ClaudeSwitcherMenu', () => ({
 vi.mock('./accounts/CodexSwitcherMenu', () => ({
   CodexSwitcherMenu: ({ triggerContent }: { triggerContent: ReactNode }) => triggerContent
 }))
-vi.mock('./usage/ProviderDetailsMenu', () => ({
+vi.mock('./usage/ProviderDetailsMenu', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   ProviderDetailsMenu: ({ triggerContent }: { triggerContent: ReactNode }) => triggerContent,
   CLOSE_ALL_CONTEXT_MENUS_EVENT: 'close-menus'
 }))

@@ -16,6 +16,7 @@ import { DetailMetric } from './usage-roster-metrics'
 import { PrepaidBalanceRosterSummary } from './PrepaidBalanceDetails'
 import { UsageRosterRowSummary } from './UsageRosterRowSummary'
 import { UsageNoteInfo } from './UsageNoteInfo'
+import { UsageRefreshButton } from './UsageRefreshButton'
 
 export function UsageRow({
   p,
@@ -26,7 +27,10 @@ export function UsageRow({
   mode = 'verbose',
   accountLabel = null,
   selected = false,
-  noteId
+  noteId,
+  onRefresh,
+  isRefreshing = false,
+  action
 }: {
   p: ProviderRateLimits
   display: UsagePercentageDisplay
@@ -37,6 +41,9 @@ export function UsageRow({
   mode?: StatusBarUsageMode
   accountLabel?: string | null
   selected?: boolean
+  onRefresh?: () => void
+  isRefreshing?: boolean
+  action?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
@@ -53,6 +60,7 @@ export function UsageRow({
         bucketNames: p.buckets?.length ? new Set(p.buckets.map((bucket) => bucket.name)) : undefined
       }
     : undefined
+  const pulseClass = isRefreshing ? 'animate-pulse motion-reduce:animate-none' : undefined
 
   return (
     <div data-usage-mode={mode} className="flex min-w-0 flex-1 flex-col gap-1">
@@ -62,23 +70,35 @@ export function UsageRow({
         </span>
         <span
           className={cn(
-            'shrink truncate text-[13px] font-medium text-foreground',
+            'flex shrink items-center gap-0.5 text-[13px] font-medium text-foreground',
             // Why: a fixed minimum would leave a gap before the reset that follows a short name.
             showDetails ? 'min-w-0' : 'min-w-14'
           )}
         >
-          {name}
-          {selected ? (
-            <span className="ml-1.5 text-xs text-muted-foreground">
-              {t('auto.components.status.bar.StatusBar.ff0fbe9311', 'Active')}
-            </span>
+          <span className="truncate">
+            {name}
+            {selected ? (
+              <span className="ml-1.5 text-xs text-muted-foreground">
+                {t('auto.components.status.bar.StatusBar.ff0fbe9311', 'Active')}
+              </span>
+            ) : null}
+            {plan ? <span className="font-normal text-muted-foreground"> · {plan}</span> : null}
+          </span>
+          {onRefresh ? (
+            <UsageRefreshButton
+              providerName={name}
+              isRefreshing={isRefreshing}
+              onRefresh={onRefresh}
+              stopRowEvents
+            />
           ) : null}
-          {plan ? <span className="font-normal text-muted-foreground"> · {plan}</span> : null}
         </span>
         {!hasUsage ? (
           <>
             {/* Why wrap: the chip shows only an alert, so this row is where the message is read. */}
-            <span className="min-w-0 text-[11px] break-words text-muted-foreground">
+            <span
+              className={cn('min-w-0 text-[11px] break-words text-muted-foreground', pulseClass)}
+            >
               {state.statusLabel}
             </span>
             {state.note ? (
@@ -89,20 +109,47 @@ export function UsageRow({
                 </span>
               </>
             ) : null}
+            {p.provider === 'antigravity' ? (
+              <span
+                data-usage-placeholder=""
+                className={cn(
+                  'ml-auto w-9 shrink-0 text-right text-[12px] font-medium tabular-nums text-muted-foreground',
+                  pulseClass
+                )}
+              >
+                --
+              </span>
+            ) : null}
             {showSignInAction ? (
-              <span className="ml-auto shrink-0 rounded-md border border-border bg-secondary px-2.5 py-0.5 text-xs text-foreground">
+              <span
+                className={cn(
+                  'shrink-0 rounded-md border border-border bg-secondary px-2.5 py-0.5 text-xs text-foreground',
+                  p.provider !== 'antigravity' && 'ml-auto'
+                )}
+              >
                 {t('auto.components.status.bar.StatusBar.c35af53b73', 'Sign in')}
               </span>
             ) : null}
           </>
         ) : showDetails ? (
-          soonestReset ? (
-            <span data-usage-reset className="shrink-0 text-[11px] text-muted-foreground">
-              {soonestReset}
-            </span>
-          ) : null
+          <>
+            {soonestReset ? (
+              <span
+                data-usage-reset
+                className={cn('shrink-0 text-[11px] text-muted-foreground', pulseClass)}
+              >
+                {soonestReset}
+              </span>
+            ) : null}
+            {action ? <span className="ml-auto shrink-0">{action}</span> : null}
+          </>
         ) : (
-          <UsageRosterRowSummary p={p} display={display} now={now} />
+          <span className="ml-auto flex shrink-0 items-center gap-2">
+            {action}
+            <span className={pulseClass}>
+              <UsageRosterRowSummary p={p} display={display} now={now} />
+            </span>
+          </span>
         )}
       </div>
       {accountLabel ? (
@@ -116,7 +163,7 @@ export function UsageRow({
         </span>
       ) : null}
       {showDetails && sections.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 pl-[30px]">
+        <div className={cn('flex flex-wrap items-center gap-x-2.5 gap-y-1 pl-[30px]', pulseClass)}>
           {sections.map((section) => {
             const label = shortUsageLabel(p, section, false, t, poolContext)
             return (
@@ -131,7 +178,9 @@ export function UsageRow({
           })}
         </div>
       ) : showDetails && p.prepaidBalance ? (
-        <PrepaidBalanceRosterSummary balance={p.prepaidBalance} />
+        <div className={pulseClass}>
+          <PrepaidBalanceRosterSummary balance={p.prepaidBalance} />
+        </div>
       ) : null}
     </div>
   )

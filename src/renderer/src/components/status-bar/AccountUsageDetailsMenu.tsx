@@ -10,11 +10,13 @@ import type { OwnerUsageRateLimits } from './usage/use-owner-usage-rate-limits'
 export function AccountUsageDetailsMenu({
   entry,
   ownerUsage,
-  row
+  row,
+  renderRowWithAction
 }: {
   entry: AccountUsageEntry
   ownerUsage: OwnerUsageRateLimits
   row: ReactNode
+  renderRowWithAction: (action: ReactNode) => ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
   const p = entryRateLimits(entry)
@@ -22,7 +24,15 @@ export function AccountUsageDetailsMenu({
     return <ClaudeSwitcherMenu claude={p} ownerUsage={ownerUsage} asSubmenu triggerContent={row} />
   }
   if (entry.selected && p.provider === 'codex') {
-    return <CodexSwitcherMenu codex={p} ownerUsage={ownerUsage} asSubmenu triggerContent={row} />
+    return (
+      <CodexSwitcherMenu
+        codex={p}
+        ownerUsage={ownerUsage}
+        asSubmenu
+        triggerContent={row}
+        renderTriggerContent={renderRowWithAction}
+      />
+    )
   }
   if (entry.selected && p.provider === 'antigravity') {
     return (
