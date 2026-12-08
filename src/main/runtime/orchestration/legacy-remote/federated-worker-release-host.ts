@@ -93,12 +93,19 @@ async function requestRemoteAttachmentRelease(
     }
   }
   const requested = db.requestRemoteAttachmentTerminalRelease(attachment.dispatch_id, args.mode)
-  if (requested.disposition === 'already_released') {
+  if (requested.disposition === 'released' || requested.disposition === 'already_released') {
+    if (!requested.resource) {
+      await closeWorkerBoundTerminals(runtime, db, attachment.dispatch_id)
+    }
     return {
       dispatchId: attachment.dispatch_id,
-      state: 'already_released',
+      state: requested.disposition,
       processAction: 'none',
-      archive: archiveSummary(requested.resource)
+      archive: requested.resource
+        ? archiveSummary(requested.resource)
+        : storedArchive
+          ? summarizeWorkerOutputArchive(storedArchive)
+          : null
     }
   }
   if (requested.disposition === 'retained') {

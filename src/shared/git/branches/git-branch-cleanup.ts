@@ -43,14 +43,17 @@ export async function branchHasNoUnmergedChangesOnAnyTarget(
   branchName: string,
   targetRefs: string[],
   capabilities: GitCapabilityCache,
-  memo?: BranchTargetProofMemo
+  memo?: BranchTargetProofMemo,
+  knownBranchOid?: string
 ): Promise<boolean> {
   if (targetRefs.length === 0) {
     return false
   }
   // One read keeps every target's proof about the same commit even if the branch moves meanwhile.
   const [branchOid, firstTargetOid] = await Promise.all([
-    resolveCommitOid(runGit, `refs/heads/${branchName}`),
+    knownBranchOid
+      ? Promise.resolve(knownBranchOid)
+      : resolveCommitOid(runGit, `refs/heads/${branchName}`),
     resolveCommitOid(runGit, targetRefs[0])
   ])
   if (!branchOid) {

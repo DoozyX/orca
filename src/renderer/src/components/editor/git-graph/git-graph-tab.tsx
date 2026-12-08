@@ -18,7 +18,7 @@ import {
 } from '@/components/right-sidebar/source-control/sync/git-history-graph-svg'
 import { useGitHistoryCommitActions } from '@/components/right-sidebar/source-control/sync/use-git-history-commit-actions'
 import { formatGitHistoryTimestamp } from '@/components/right-sidebar/source-control/sync/git-history-format'
-import { useGitGraphViewport } from './use-git-graph-viewport'
+import { GIT_GRAPH_HEADER_HEIGHT, useGitGraphViewport } from './use-git-graph-viewport'
 import { useGitGraphHistory, gitGraphFilterSupported } from './use-git-graph-history'
 import { GitGraphFilter } from './git-graph-filter'
 import { GitGraphAuthorFilter } from './git-graph-author-filter'
@@ -191,10 +191,16 @@ export function GitGraphTab({ worktreeId, tabId }: { worktreeId: string; tabId: 
             reloadKey={refsEpoch}
           />
         )}
-        <div className="flex min-w-0 flex-1 flex-col overflow-x-auto scrollbar-sleek">
+        <div
+          ref={scrollRef}
+          className="min-w-0 flex-1 overflow-auto scrollbar-sleek"
+          style={{ scrollPaddingTop: GIT_GRAPH_HEADER_HEIGHT }}
+          onScroll={onScroll}
+        >
           <div
-            className="grid h-7 shrink-0 items-center border-b border-border px-3 text-2xs text-muted-foreground"
+            className="sticky top-0 z-10 grid items-center border-b border-border bg-background px-3 text-2xs text-muted-foreground"
             style={{
+              height: GIT_GRAPH_HEADER_HEIGHT,
               gridTemplateColumns: columns,
               minWidth: draftGraphWidth + FIXED_COLUMNS_WIDTH
             }}
@@ -245,113 +251,107 @@ export function GitGraphTab({ worktreeId, tabId }: { worktreeId: string; tabId: 
             <span>{t('gitGraph.sha', 'SHA')}</span>
           </div>
           <div
-            ref={scrollRef}
-            className="min-h-0 flex-1 overflow-y-auto scrollbar-sleek"
-            onScroll={onScroll}
+            className="relative min-w-max"
+            style={{ height: virtualHeight, minWidth: draftGraphWidth + FIXED_COLUMNS_WIDTH }}
           >
-            <div
-              className="relative min-w-max"
-              style={{ height: virtualHeight, minWidth: draftGraphWidth + FIXED_COLUMNS_WIDTH }}
-            >
-              {virtualRows.map((virtualRow) => {
-                const viewModel = rows[virtualRow.index]!
-                const item = viewModel.historyItem
-                const wipWorkspace = wipById.get(item.id)
-                const rowStyle = {
-                  transform: `translateY(${virtualRow.start}px)`,
-                  gridTemplateColumns: columns
-                }
-                if (wipWorkspace) {
-                  return (
-                    <GitGraphWipRow
-                      key={item.id}
-                      workspace={wipWorkspace}
-                      viewModel={viewModel}
-                      className={ROW_CLASS}
-                      style={rowStyle}
-                      selected={selected?.id === item.id}
-                      onSelect={() => controller.select(item.id)}
-                    />
-                  )
-                }
-                const dimmed =
-                  history.authorHighlight.size > 0 &&
-                  !history.authorHighlight.has(gitGraphAuthorKey(item))
+            {virtualRows.map((virtualRow) => {
+              const viewModel = rows[virtualRow.index]!
+              const item = viewModel.historyItem
+              const wipWorkspace = wipById.get(item.id)
+              const rowStyle = {
+                transform: `translateY(${virtualRow.start}px)`,
+                gridTemplateColumns: columns
+              }
+              if (wipWorkspace) {
                 return (
-                  <ContextMenu key={item.id}>
-                    <ContextMenuTrigger asChild>
-                      <div
-                        className={cn(ROW_CLASS, selected?.id === item.id && 'bg-accent')}
-                        style={rowStyle}
-                        data-current={selected?.id === item.id}
-                        data-dimmed={dimmed ? '' : undefined}
-                        onClick={() => controller.select(item.id)}
-                      >
-                        <div className="flex min-w-0 gap-1 overflow-hidden pr-2">
-                          <GitGraphRefs
-                            controller={controller.actions}
-                            support={commitActionSupport}
-                            onCheckout={(ref) => controller.actions.requestBranch(item, ref)}
-                            workspaces={workspaces}
-                            references={item.references ?? []}
-                            color={gitHistoryNodeColor(viewModel)}
-                            onSwitch={controller.switchToWorkspace}
-                            currentRefId={result?.currentRef?.id}
-                          />
-                        </div>
-                        <div className="min-w-0 overflow-hidden">
-                          <GitHistoryGraphSvg
-                            viewModel={viewModel}
-                            variant="avatar"
-                            visibleWidth={draftGraphWidth}
-                          />
-                        </div>
-                        <button
-                          className="min-w-0 truncate pr-3 text-left"
-                          title={item.message}
-                          onClick={() => controller.select(item.id)}
-                          onDoubleClick={() => void actions.openHistoryCommitDiff(item)}
-                        >
-                          {item.subject}
-                        </button>
-                        <span className="truncate pr-2 text-muted-foreground">{item.author}</span>
-                        <span className="truncate text-2xs text-muted-foreground">
-                          {formatGitHistoryTimestamp(item.timestamp, intlLocale)}
-                        </span>
-                        <span className="truncate font-mono text-2xs text-muted-foreground">
-                          {item.displayId ?? item.id}
-                        </span>
-                      </div>
-                    </ContextMenuTrigger>
-                    <GitHistoryCommitContextMenu item={item} onAction={actions.handleCommitAction}>
-                      <GitGraphCommitActionControls
-                        item={item}
-                        controller={controller.actions}
-                        support={commitActionSupport}
-                        menu
-                      />
-                    </GitHistoryCommitContextMenu>
-                  </ContextMenu>
+                  <GitGraphWipRow
+                    key={item.id}
+                    workspace={wipWorkspace}
+                    viewModel={viewModel}
+                    className={ROW_CLASS}
+                    style={rowStyle}
+                    selected={selected?.id === item.id}
+                    onSelect={() => controller.select(item.id)}
+                  />
                 )
-              })}
-            </div>
-            {result?.hasMore && (
-              <Button
-                className="m-2"
-                variant="ghost"
-                size="sm"
-                disabled={history.loading}
-                onClick={() => void history.loadMore()}
-              >
-                {t('gitGraph.loadMore', 'Load more')}
-              </Button>
-            )}
-            {result && !result.items.length && (
-              <div className="p-4 text-xs text-muted-foreground">
-                {t('gitGraph.noCommits', 'No commits yet')}
-              </div>
-            )}
+              }
+              const dimmed =
+                history.authorHighlight.size > 0 &&
+                !history.authorHighlight.has(gitGraphAuthorKey(item))
+              return (
+                <ContextMenu key={item.id}>
+                  <ContextMenuTrigger asChild>
+                    <div
+                      className={cn(ROW_CLASS, selected?.id === item.id && 'bg-accent')}
+                      style={rowStyle}
+                      data-current={selected?.id === item.id}
+                      data-dimmed={dimmed ? '' : undefined}
+                      onClick={() => controller.select(item.id)}
+                    >
+                      <div className="flex min-w-0 gap-1 overflow-hidden pr-2">
+                        <GitGraphRefs
+                          controller={controller.actions}
+                          support={commitActionSupport}
+                          onCheckout={(ref) => controller.actions.requestBranch(item, ref)}
+                          workspaces={workspaces}
+                          references={item.references ?? []}
+                          color={gitHistoryNodeColor(viewModel)}
+                          onSwitch={controller.switchToWorkspace}
+                          currentRefId={result?.currentRef?.id}
+                        />
+                      </div>
+                      <div className="min-w-0 overflow-hidden">
+                        <GitHistoryGraphSvg
+                          viewModel={viewModel}
+                          variant="avatar"
+                          visibleWidth={draftGraphWidth}
+                        />
+                      </div>
+                      <button
+                        className="min-w-0 truncate pr-3 text-left"
+                        title={item.message}
+                        onClick={() => controller.select(item.id)}
+                        onDoubleClick={() => void actions.openHistoryCommitDiff(item)}
+                      >
+                        {item.subject}
+                      </button>
+                      <span className="truncate pr-2 text-muted-foreground">{item.author}</span>
+                      <span className="truncate text-2xs text-muted-foreground">
+                        {formatGitHistoryTimestamp(item.timestamp, intlLocale)}
+                      </span>
+                      <span className="truncate font-mono text-2xs text-muted-foreground">
+                        {item.displayId ?? item.id}
+                      </span>
+                    </div>
+                  </ContextMenuTrigger>
+                  <GitHistoryCommitContextMenu item={item} onAction={actions.handleCommitAction}>
+                    <GitGraphCommitActionControls
+                      item={item}
+                      controller={controller.actions}
+                      support={commitActionSupport}
+                      menu
+                    />
+                  </GitHistoryCommitContextMenu>
+                </ContextMenu>
+              )
+            })}
           </div>
+          {result?.hasMore && (
+            <Button
+              className="m-2"
+              variant="ghost"
+              size="sm"
+              disabled={history.loading}
+              onClick={() => void history.loadMore()}
+            >
+              {t('gitGraph.loadMore', 'Load more')}
+            </Button>
+          )}
+          {result && !result.items.length && (
+            <div className="p-4 text-xs text-muted-foreground">
+              {t('gitGraph.noCommits', 'No commits yet')}
+            </div>
+          )}
         </div>
         <aside className="w-80 min-w-64 shrink-0 overflow-y-auto border-l border-border scrollbar-sleek">
           <GitGraphCommitConfirmStrip controller={controller.actions} />

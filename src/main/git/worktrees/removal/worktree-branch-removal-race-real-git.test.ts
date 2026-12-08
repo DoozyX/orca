@@ -87,6 +87,8 @@ describe('branch cleanup racing a branch update', () => {
     expect(gitHook.afterMergeProof).toBeNull()
     expect(await git(['rev-parse', 'refs/heads/feature'])).toBe(upstreamOnly)
     expect(result).toEqual({
+      branchDeleted: false,
+      branchDeleteOutcome: 'preserved',
       preservedBranch: { branchName: 'feature', head: seed, reason: 'delete_failed' }
     })
   })

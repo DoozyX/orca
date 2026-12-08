@@ -6,8 +6,12 @@ export function stubGitGraphViewport(clientHeight: number): void {
   vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
     this: HTMLElement
   ) {
-    const child = this.firstElementChild
-    return child instanceof HTMLElement ? Number.parseFloat(child.style.height || '0') : 0
+    // The sticky header and the virtual rows are both flow children of the scroller.
+    return Array.from(this.children).reduce(
+      (total, child) =>
+        total + (child instanceof HTMLElement ? Number.parseFloat(child.style.height || '0') : 0),
+      0
+    )
   })
   vi.stubGlobal(
     'ResizeObserver',

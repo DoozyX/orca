@@ -5,7 +5,6 @@ set -euo pipefail
 # One brace group: bash parses it whole before the ff-merge below rewrites this file mid-run.
 {
 WT=/Users/skletnikov/DoozyX/tools/orca/.worktrees/orca/m1-daily-upstream-sync
-PNPM12=/Users/skletnikov/Library/pnpm/package-manager-store/v11/links/@/pnpm/12.14.0/fa4b6de714eee5e41198578d37b51a0becbe0643d80916ccfc693ffd9491d0c0/bin
 RUN=$WT/.orca/$(date +%F)-m1-build
 mkdir -p "$RUN/tmp"
 # A failed run must leave a trace where the restart outcome is read, or a stale serve goes unnoticed.
@@ -18,10 +17,13 @@ git fetch -q fork main
 git merge-base --is-ancestor fork/main HEAD || git merge --ff-only fork/main
 [ -z "$(git status --porcelain)" ] || { echo "dirty checkout" >&2; git status --short >&2; exit 1; }
 
-export PATH=$PNPM12:/opt/homebrew/opt/node@24/bin:$PATH
+# Resolve the already-installed pnpm that package.json pins; Homebrew's bootstrap pnpm mutates the frozen lockfile.
+want=$(/opt/homebrew/opt/node@24/bin/node -p "require('./package.json').packageManager.split('@')[1].split('+')[0]")
+pnpm_bins=("$HOME"/Library/pnpm/package-manager-store/v11/links/@/pnpm/"$want"/*/bin)
+[ ${#pnpm_bins[@]} -eq 1 ] && [ -x "${pnpm_bins[0]}/pnpm" ] || { echo "pnpm $want not uniquely installed under package-manager-store: ${pnpm_bins[*]}" >&2; exit 1; }
+export PATH=${pnpm_bins[0]}:/opt/homebrew/opt/node@24/bin:$PATH
 # No TMPDIR override: tsx's IPC socket path under a long TMPDIR exceeds the macOS limit.
 export ORCA_BACKGROUND_LAUNCH=1 ORCA_MOBILE_WEB_APP_DEPS_REQUIRED=1
-want=$(node -p "require('./package.json').packageManager.split('@')[1].split('+')[0]")
 [ "$(pnpm --version)" = "$want" ] || { echo "pnpm $(pnpm --version) != $want" >&2; exit 1; }
 
 pnpm install:release

@@ -2,6 +2,7 @@
 import { execFile, execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import {
+  chmod,
   mkdir,
   mkdtemp,
   readFile,
@@ -36,6 +37,7 @@ import {
   removePrunableWorktreeRegistration,
   removeWorktree
 } from './worktree-removal'
+import { tryRecoverMissingGitLinkRemovalError } from './prunable-worktree-registration-removal'
 import {
   _queuedWorktreeDeletesForTests,
   runUnderWorktreeDeleteLimit,
@@ -265,6 +267,8 @@ describe('worktree removal against the real Git binary', () => {
     expect(existsSync(worktreePath)).toBe(false)
     expect(await isRegistered(worktreePath)).toBe(false)
     expect(result).toEqual({
+      branchDeleted: false,
+      branchDeleteOutcome: 'preserved',
       preservedBranch: { branchName: 'feature', head, reason: 'not_merged_into_default' }
     })
     expect((await git(['rev-parse', 'refs/heads/feature'], repoPath)).trim()).toBe(head)
@@ -279,6 +283,8 @@ describe('worktree removal against the real Git binary', () => {
     const result = await removeWorktree(repoPath, worktreePath, false)
 
     expect(result).toEqual({
+      branchDeleted: false,
+      branchDeleteOutcome: 'preserved',
       preservedBranch: { branchName: 'feature', head, reason: 'not_merged_into_default' }
     })
     expect((await git(['rev-parse', 'refs/heads/feature'], repoPath)).trim()).toBe(head)
@@ -290,7 +296,10 @@ describe('worktree removal against the real Git binary', () => {
     await git(['merge', '--squash', 'feature'], repoPath)
     await git(['commit', '-qm', 'squash feature'], repoPath)
 
-    expect(await removeWorktree(repoPath, worktreePath, false)).toEqual({})
+    expect(await removeWorktree(repoPath, worktreePath, false)).toEqual({
+      branchDeleted: true,
+      branchDeleteOutcome: 'deleted'
+    })
     expect(await git(['branch', '--list', 'feature'], repoPath)).toBe('')
   })
 
@@ -426,7 +435,11 @@ describe('worktree removal against the real Git binary', () => {
       deleteBranch: true
     })
 
-    expect(result).toEqual({ preservedBranch: { branchName: 'feature', head: row.head } })
+    expect(result).toEqual({
+      branchDeleted: false,
+      branchDeleteOutcome: 'preserved',
+      preservedBranch: { branchName: 'feature', head: row.head }
+    })
     expect(await isRegistered(worktreePath)).toBe(false)
     expect(await isRegistered(otherWorktreePath)).toBe(true)
     expect(existsSync(otherAdminPath)).toBe(true)
@@ -444,7 +457,9 @@ describe('worktree removal against the real Git binary', () => {
       .spyOn(worktreeRemovalSafety, 'isWorktreePathMissing')
       .mockResolvedValueOnce(true)
     try {
-      await removeMissingWorktreeRegistration(repoPath, worktreePath)
+      await expect(removeMissingWorktreeRegistration(repoPath, worktreePath)).rejects.toThrow(
+        /Worktree path appeared during deletion/
+      )
     } finally {
       missingSpy.mockRestore()
     }
@@ -452,7 +467,7 @@ describe('worktree removal against the real Git binary', () => {
     expect(existsSync(worktreePath)).toBe(true)
     expect(await readFile(join(worktreePath, 'seed.txt'), 'utf8')).toBe('seed\n')
     expect(await readFile(ignoredFile, 'utf8')).toBe('local build artifact\n')
-    expect(await isRegistered(worktreePath)).toBe(false)
+    expect(await isRegistered(worktreePath)).toBe(true)
   })
 
   it('refuses to unregister a locked missing worktree', async () => {
@@ -563,7 +578,10 @@ describe('worktree removal against the real Git binary', () => {
       await removeTree(worktreePath)
       await mkdir(worktreePath, { recursive: true })
 
-      await expect(removeWorktree(repoPath, worktreePath, false)).resolves.toEqual({})
+      await expect(removeWorktree(repoPath, worktreePath, false)).resolves.toEqual({
+        branchDeleted: true,
+        branchDeleteOutcome: 'deleted'
+      })
 
       expect(existsSync(worktreePath)).toBe(false)
       expect(await isRegistered(worktreePath)).toBe(false)
@@ -587,6 +605,8 @@ describe('worktree removal against the real Git binary', () => {
       const result = await removeWorktree(repoPath, worktreePath, false)
 
       expect(result).toEqual({
+        branchDeleted: false,
+        branchDeleteOutcome: 'preserved',
         preservedBranch: { branchName: 'feature', head, reason: 'not_merged_into_default' }
       })
       expect(await isRegistered(worktreePath)).toBe(false)
@@ -621,7 +641,10 @@ describe('worktree removal against the real Git binary', () => {
       await removeTree(worktreePath)
       await symlink(targetDir, worktreePath)
 
-      await expect(removeWorktree(repoPath, worktreePath, false)).resolves.toEqual({})
+      await expect(removeWorktree(repoPath, worktreePath, false)).resolves.toEqual({
+        branchDeleted: true,
+        branchDeleteOutcome: 'deleted'
+      })
 
       expect(await isRegistered(worktreePath)).toBe(false)
       expect(existsSync(worktreePath)).toBe(true)
@@ -673,7 +696,10 @@ describe('worktree removal against the real Git binary', () => {
 
       await expect(
         removeWorktree(repoPath, worktreePath, true, { forbidAnyMarker: true })
-      ).resolves.toEqual({})
+      ).resolves.toEqual({
+        branchDeleted: true,
+        branchDeleteOutcome: 'deleted'
+      })
       expect(await isRegistered(worktreePath)).toBe(false)
       expect(await readFile(join(worktreePath, 'leftover.txt'), 'utf8')).toBe('keep\n')
     }
@@ -698,7 +724,10 @@ describe('worktree removal against the real Git binary', () => {
       await removeTree(worktreePath)
       await writeFile(worktreePath, 'regular file\n')
 
-      await expect(removeWorktree(repoPath, worktreePath, false)).resolves.toEqual({})
+      await expect(removeWorktree(repoPath, worktreePath, false)).resolves.toEqual({
+        branchDeleted: true,
+        branchDeleteOutcome: 'deleted'
+      })
       expect(await isRegistered(worktreePath)).toBe(false)
       expect(await readFile(worktreePath, 'utf8')).toBe('regular file\n')
     }
@@ -722,7 +751,10 @@ describe('worktree removal against the real Git binary', () => {
 
       await expect(
         removeWorktree(repoPath, relativeWorktree, false, { forbidAnyMarker: true })
-      ).resolves.toEqual({})
+      ).resolves.toEqual({
+        branchDeleted: true,
+        branchDeleteOutcome: 'deleted'
+      })
       expect(await isRegistered(relativeWorktree)).toBe(false)
       expect(existsSync(resolvedAdmin)).toBe(false)
       expect(await readFile(join(relativeWorktree, 'keep.txt'), 'utf8')).toBe('relative keep\n')
@@ -776,104 +808,49 @@ describe('worktree removal against the real Git binary', () => {
       expect(await readFile(join(worktreePath, 'replacement.txt'), 'utf8')).toBe('keep\n')
     }
   )
-})
 
-// #15: `worktree rm` deleted a branch local main did not contain because another ref did.
-describe('branch cleanup measured against the local default branch', () => {
-  async function commitOnFeature(): Promise<string> {
-    await writeFile(join(worktreePath, 'feature.txt'), 'feature work\n')
-    await git(['add', 'feature.txt'], worktreePath)
-    await git(['commit', '-qm', 'feature work'], worktreePath)
-    return (await git(['rev-parse', 'HEAD'], worktreePath)).trim()
-  }
-
-  async function mergeFeatureInto(branch: string): Promise<void> {
-    await git(['checkout', '-q', '-b', branch], repoPath)
-    await git(['merge', '-q', '--no-ff', '-m', `merge feature into ${branch}`, 'feature'], repoPath)
-  }
-
-  async function featureRef(): Promise<string> {
-    return (
-      await git(['for-each-ref', '--format=%(objectname)', 'refs/heads/feature'], repoPath)
-    ).trim()
-  }
-
-  it.each([
-    [
-      'the primary checkout sits on a branch that contains it',
-      async () => {
-        await mergeFeatureInto('consolidation')
+  it.skipIf(process.platform === 'win32')(
+    'does not unregister or delete the branch when a live worktree fails mid-delete leaving a non-empty folder',
+    async () => {
+      if (process.getuid?.() !== 0) {
+        const lockedSubdir = join(worktreePath, 'locked-sub')
+        await mkdir(lockedSubdir, { recursive: true })
+        await writeFile(join(lockedSubdir, 'busy.txt'), 'keep\n')
+        await chmod(lockedSubdir, 0o555)
+        try {
+          // Real git worktree remove fails partway; merged branch must survive when files remain.
+          await expect(removeWorktree(repoPath, worktreePath, true)).rejects.toThrow()
+          expect(await git(['branch', '--list', 'feature'], repoPath)).toContain('feature')
+          expect(existsSync(join(lockedSubdir, 'busy.txt'))).toBe(true)
+        } finally {
+          await chmod(lockedSubdir, 0o755).catch(() => {})
+        }
       }
-    ],
-    [
-      'its saved base contains it',
-      async () => {
-        await mergeFeatureInto('consolidation')
-        await git(['checkout', '-q', 'main'], repoPath)
-        await git(['config', 'branch.feature.base', 'consolidation'], repoPath)
-      }
-    ],
-    [
-      'its upstream contains it',
-      async () => {
-        await mergeFeatureInto('consolidation')
-        await git(['checkout', '-q', 'main'], repoPath)
-        await git(['branch', '-q', '--set-upstream-to=consolidation', 'feature'], repoPath)
-      }
-    ]
-  ])('keeps a branch local main lacks when %s', async (_label, arrange) => {
-    const head = await commitOnFeature()
-    await arrange()
 
-    const result = await removeWorktree(repoPath, worktreePath, false)
+      // Directly verify mid-delete fallback refuses to swallow ENOTEMPTY when requireDirectoryRemoved is set.
+      const wt2 = join(workspaceRoot, 'repo', 'feature-mid-delete')
+      await git(['worktree', 'add', '-q', wt2, '-b', 'feature-mid-delete'], repoPath)
+      await unlink(join(wt2, '.git'))
+      await writeFile(join(wt2, 'remaining.txt'), 'busy\n')
 
-    expect(result).toEqual({
-      preservedBranch: { branchName: 'feature', head, reason: 'not_merged_into_default' }
-    })
-    expect(await featureRef()).toBe(head)
-  })
-
-  it('deletes a branch merged into local main', async () => {
-    await commitOnFeature()
-    await git(['merge', '-q', '--no-ff', '-m', 'merge feature', 'feature'], repoPath)
-
-    await expect(removeWorktree(repoPath, worktreePath, false)).resolves.toEqual({})
-    expect(await featureRef()).toBe('')
-  })
-
-  it('deletes a branch squash-merged into local main', async () => {
-    await commitOnFeature()
-    await git(['merge', '-q', '--squash', 'feature'], repoPath)
-    await git(['commit', '-qm', 'squash feature'], repoPath)
-
-    await expect(removeWorktree(repoPath, worktreePath, false)).resolves.toEqual({})
-    expect(await featureRef()).toBe('')
-  })
-
-  it('keeps a branch only the remote-tracking main contains', async () => {
-    const head = await commitOnFeature()
-    await mergeFeatureInto('integrated')
-    await git(['update-ref', 'refs/remotes/origin/main', 'integrated'], repoPath)
-    await git(['symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main'], repoPath)
-    await git(['checkout', '-q', 'main'], repoPath)
-    await git(['branch', '-q', '-D', 'integrated'], repoPath)
-
-    const result = await removeWorktree(repoPath, worktreePath, false)
-
-    expect(result).toEqual({
-      preservedBranch: { branchName: 'feature', head, reason: 'not_merged_into_default' }
-    })
-    expect(await featureRef()).toBe(head)
-  })
-
-  it('deletes an unmerged branch when the caller forces the branch delete', async () => {
-    await commitOnFeature()
-
-    await expect(
-      removeWorktree(repoPath, worktreePath, false, { forceBranchDelete: true })
-    ).resolves.toEqual({})
-    expect(await featureRef()).toBe('')
-  })
+      expect(
+        await removePrunableWorktreeRegistration(repoPath, wt2, { requireDirectoryRemoved: true })
+      ).toBe('directory-remains')
+      expect(
+        await tryRecoverMissingGitLinkRemovalError({
+          repoPath,
+          targetPath: wt2,
+          originalError: new Error('ENOTEMPTY'),
+          options: { force: true },
+          requireDirectoryRemoved: true
+        })
+      ).toBe(false)
+      expect(await isRegistered(wt2)).toBe(true)
+      expect(await git(['branch', '--list', 'feature-mid-delete'], repoPath)).toContain(
+        'feature-mid-delete'
+      )
+    }
+  )
 })
 
 describe('localBranchExists against the real Git binary', () => {

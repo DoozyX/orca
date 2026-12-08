@@ -24,6 +24,8 @@ const unlandedProofs = new UnlandedBranchProofs()
 export async function localBranchHasNoUnmergedChanges(args: {
   cwd: string
   branchName: string
+  /** Optional commit OID already read for `branchName`; avoids re-resolving and locks the proof to that tip. */
+  branchOid?: string
   targetRefs: string[]
   options?: GitWorktreeExecOptions
 }): Promise<boolean> {
@@ -33,12 +35,26 @@ export async function localBranchHasNoUnmergedChanges(args: {
   const quarantine = createLocalGitObjectQuarantine(cwd, options)
   const runGit = (argv: string[], execOptions?: GitBranchCleanupExecOptions) => {
     // Offline, partial-clone blob fetches included: the fork proves merges against local refs only (#15).
-    const run = (quarantineEnv: NodeJS.ProcessEnv | undefined) =>
-      gitExecFileAsync(argv, {
-        ...gitExecOptions(cwd, options),
+    const run = (
+      quarantineEnv: NodeJS.ProcessEnv | undefined,
+      observeQuarantinedTermination?: (terminated: Promise<void>) => void
+    ) => {
+      const execOptionsForCwd = gitExecOptions(cwd, options)
+      const callerObserver = execOptionsForCwd.observeChildTermination
+      return gitExecFileAsync(argv, {
+        ...execOptionsForCwd,
         ...(execOptions?.stdin !== undefined ? { stdin: execOptions.stdin } : {}),
-        env: offlineGitEnv(quarantineEnv)
+        env: offlineGitEnv(quarantineEnv),
+        ...(observeQuarantinedTermination
+          ? {
+              observeChildTermination: (terminated: Promise<void>, writes: boolean) => {
+                callerObserver?.(terminated, writes)
+                observeQuarantinedTermination(terminated)
+              }
+            }
+          : {})
       })
+    }
     return execOptions?.discardWrittenObjects ? quarantine.run(run) : run(undefined)
   }
   // Per worktree: its config and attributes can steer merge-tree and diff.
@@ -70,7 +86,8 @@ export async function localBranchHasNoUnmergedChanges(args: {
             branchName,
             targetRefs,
             capabilities,
-            memo
+            memo,
+            args.branchOid
           )
         }
       )

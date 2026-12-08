@@ -80,6 +80,7 @@ describe('Codex launch overrides', () => {
       '-c',
       'disable_paste_burst=true',
       '--no-daemon',
+      '--',
       'hello'
     ])
   })

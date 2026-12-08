@@ -1,8 +1,12 @@
 import { isCmdJPaletteQueryTooLarge } from './palette-results'
 import { buildMergedProjectGroupIndex } from '../../../../shared/sidebar-list/cross-host-project-group-merge'
+import type { ProjectGroupingSettings } from '../../../../shared/project/grouping/project-grouping-settings'
 import {
   cmdJPaletteTokenScore,
+  isCmdJPaletteQueryLongEnough,
   isCmdJPaletteQueryOverTokenLimit,
+  isCmdJPaletteSingleCharacterQuery,
+  keepCmdJPaletteTitleStartCandidates,
   uniqueCmdJPaletteQueryTokens,
   normalizeCmdJPaletteQuery,
   uniqueNormalizedCmdJPaletteKeywords
@@ -68,17 +72,19 @@ function buildCmdJProjectSearchCandidates(
     repos,
     projects,
     projectHostSetups,
+    groupingSettings,
     renderableRepoIds
   }: {
     projectGroups: readonly ProjectGroup[]
     repos: readonly Repo[]
     projects: readonly Project[]
     projectHostSetups: readonly ProjectHostSetup[]
+    groupingSettings?: ProjectGroupingSettings
     renderableRepoIds?: ReadonlySet<string>
   },
   t: Translate = translate
 ): CmdJProjectSearchResult[] {
-  const projectGrouping: ProjectGroupingModel = { projects, projectHostSetups }
+  const projectGrouping: ProjectGroupingModel = { projects, projectHostSetups, groupingSettings }
   const repoMap = new Map(repos.map((repo) => [repo.id, repo]))
   const candidates: CmdJProjectSearchResult[] = []
 
@@ -131,12 +137,14 @@ export function hasCmdJProjectSearchCandidates(
     repos,
     projects,
     projectHostSetups,
+    groupingSettings,
     renderableRepoIds
   }: {
     projectGroups: readonly ProjectGroup[]
     repos: readonly Repo[]
     projects: readonly Project[]
     projectHostSetups: readonly ProjectHostSetup[]
+    groupingSettings?: ProjectGroupingSettings
     renderableRepoIds?: ReadonlySet<string>
   },
   t?: Translate
@@ -148,6 +156,7 @@ export function hasCmdJProjectSearchCandidates(
         repos,
         projects,
         projectHostSetups,
+        groupingSettings,
         renderableRepoIds
       },
       t
@@ -198,6 +207,7 @@ export function searchCmdJProjectResults(
     repos,
     projects,
     projectHostSetups,
+    groupingSettings,
     renderableRepoIds
   }: {
     query: string
@@ -205,6 +215,7 @@ export function searchCmdJProjectResults(
     repos: readonly Repo[]
     projects: readonly Project[]
     projectHostSetups: readonly ProjectHostSetup[]
+    groupingSettings?: ProjectGroupingSettings
     renderableRepoIds?: ReadonlySet<string>
   },
   t?: Translate
@@ -214,26 +225,32 @@ export function searchCmdJProjectResults(
     return []
   }
   const normalizedQuery = normalizeCmdJPaletteQuery(query)
-  // Require at least two query characters before adding broad project/group navigation targets.
-  if (normalizedQuery.length < 2 || isCmdJPaletteQueryOverTokenLimit(normalizedQuery)) {
+  // Require two characters (one for Han/Kana/Hangul) before adding broad project/group navigation targets.
+  if (
+    !isCmdJPaletteQueryLongEnough(normalizedQuery) ||
+    isCmdJPaletteQueryOverTokenLimit(normalizedQuery)
+  ) {
     return []
   }
   const queryTokens = uniqueCmdJPaletteQueryTokens(normalizedQuery)
-  return buildCmdJProjectSearchCandidates(
+  const isSingleCharacter = isCmdJPaletteSingleCharacterQuery(normalizedQuery)
+  const candidates = buildCmdJProjectSearchCandidates(
     {
       projectGroups,
       repos,
       projects,
       projectHostSetups,
+      groupingSettings,
       renderableRepoIds
     },
     t
   )
+  return keepCmdJPaletteTitleStartCandidates(normalizedQuery, candidates)
     .map((candidate) => projectRankingForCandidate(normalizedQuery, queryTokens, candidate))
     .filter((entry): entry is RankedProjectResult => entry !== null)
     .sort(compareProjectRanked)
     .map((entry) => ({
       ...entry.result,
-      qualityClass: projectRuleQualityClass(entry.rule)
+      qualityClass: isSingleCharacter ? 'partial-evidence' : projectRuleQualityClass(entry.rule)
     }))
 }

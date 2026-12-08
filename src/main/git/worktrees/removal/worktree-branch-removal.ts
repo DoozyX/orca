@@ -1,17 +1,19 @@
 import {
   branchHasNoUnmergedChangesOnAnyTarget,
   resolveLocalDefaultBranchRef,
-  type GitBranchCleanupExec,
-  type GitBranchCleanupExecOptions
+  type GitBranchCleanupExec
 } from '../../../../shared/git/branches/git-branch-cleanup'
-import type {
-  PreservedWorktreeBranch,
-  RemoveWorktreeResult
-} from '../../../../shared/worktree/create-types'
+import type { RemoveWorktreeResult } from '../../../../shared/worktree/create-types'
 import { withLocalGitCapabilityCacheForExecution } from '../../command-runner/host-routing/git-capability-state'
 import { withRepoRefMaintenancePaused } from '../../refs/maintenance/local-repo-ref-maintenance'
 import { gitExecFileAsync } from '../../command-runner/git-exec-file'
-import { createLocalGitObjectQuarantine } from '../../objects/local-git-object-quarantine'
+import {
+  createBranchCleanupGit,
+  isCommitMergedInto,
+  localBranchExists,
+  preserveBranch,
+  preserveBranchUnlessGone
+} from './worktree-branch-preservation'
 import { isAnyBranchReservedByWorktreeOperation } from '../../../../shared/git/worktrees/git-worktree-admin'
 import { probeBranchUsageFromWorktreeAdmin } from '../../../../shared/git/worktrees/git-worktree-branch-usage'
 import { parseWorktreeList } from '../../../../shared/git/worktrees/git-worktree-porcelain-parser'
@@ -25,6 +27,15 @@ import {
   normalizeLocalBranchRef
 } from '../worktree-operation-options'
 
+export { localBranchExists }
+
+class BranchCheckedOutError extends Error {
+  constructor(branchName: string) {
+    super(`Local branch "${branchName}" is checked out in another worktree.`)
+    this.name = 'BranchCheckedOutError'
+  }
+}
+
 export async function deleteBranchAfterWorktreeRemoval(
   repoPath: string,
   branchName: string,
@@ -34,15 +45,45 @@ export async function deleteBranchAfterWorktreeRemoval(
   // Why: forceBranchDelete opts into `-D` for failed-creation rollback (a fresh branch, no user work).
   if (options.forceBranchDelete === true) {
     try {
-      await deleteLocalBranchAfterWorktreeRemoval(() =>
+      const outcome = await deleteLocalBranchAfterWorktreeRemoval(() =>
         gitExecFileAsync(['branch', '-D', '--', branchName], gitExecOptions(repoPath, options))
       )
-      return {}
+      return outcome === 'checked-out'
+        ? { branchDeleted: false, branchDeleteOutcome: 'checked-out' }
+        : { branchDeleted: true, branchDeleteOutcome: 'deleted' }
     } catch (error) {
-      return preserveBranch(branchName, branchHead, 'delete_failed', error)
+      return preserveBranchUnlessGone(
+        repoPath,
+        branchName,
+        branchHead,
+        options,
+        'delete_failed',
+        error
+      )
     }
   }
   const runGit = createBranchCleanupGit(repoPath, options)
+  try {
+    if (
+      await isLocalBranchCheckedOut(
+        repoPath,
+        branchName,
+        (args, cwd) => gitExecFileAsync(args, gitExecOptions(cwd, options)),
+        options
+      )
+    ) {
+      return { branchDeleted: false, branchDeleteOutcome: 'checked-out' }
+    }
+  } catch (error) {
+    return preserveBranchUnlessGone(
+      repoPath,
+      branchName,
+      branchHead,
+      options,
+      'delete_failed',
+      error
+    )
+  }
   // Why (#15): only the host's local default proves a merge; `branch -d` would also trust an
   // upstream or the primary checkout's HEAD.
   const defaultRef = await resolveLocalDefaultBranchRef(runGit)
@@ -53,7 +94,7 @@ export async function deleteBranchAfterWorktreeRemoval(
   // Why the captured head: proof and delete name one commit, so a branch moved in between stays.
   if (branchHead && (await isCommitMergedInto(runGit, branchHead, defaultRef))) {
     try {
-      await deleteLocalBranchAfterWorktreeRemoval(() =>
+      const outcome = await deleteLocalBranchAfterWorktreeRemoval(() =>
         forceDeleteLocalBranch(
           repoPath,
           branchName,
@@ -62,7 +103,9 @@ export async function deleteBranchAfterWorktreeRemoval(
           options
         )
       )
-      return {}
+      return outcome === 'checked-out'
+        ? { branchDeleted: false, branchDeleteOutcome: 'checked-out' }
+        : { branchDeleted: true, branchDeleteOutcome: 'deleted' }
     } catch (error) {
       safeDeleteError = error
     }
@@ -76,55 +119,21 @@ export async function deleteBranchAfterWorktreeRemoval(
     options
   )
   if (squashed === 'deleted') {
-    return {}
+    return { branchDeleted: true, branchDeleteOutcome: 'deleted' }
+  }
+  if (squashed === 'checked-out') {
+    return { branchDeleted: false, branchDeleteOutcome: 'checked-out' }
   }
   return squashed === 'delete_failed' || safeDeleteError !== undefined
-    ? preserveBranch(branchName, branchHead, 'delete_failed', safeDeleteError)
+    ? preserveBranchUnlessGone(
+        repoPath,
+        branchName,
+        branchHead,
+        options,
+        'delete_failed',
+        safeDeleteError
+      )
     : preserveBranch(branchName, branchHead, 'not_merged_into_default')
-}
-
-/** Deleting a worktree must never silently discard commits, so a branch it cannot prove merged stays. */
-function preserveBranch(
-  branchName: string,
-  branchHead: string,
-  reason: NonNullable<PreservedWorktreeBranch['reason']>,
-  error?: unknown
-): RemoveWorktreeResult {
-  console.warn(
-    `[git] Preserved local branch "${branchName}" after removing worktree (${reason})`,
-    ...(error === undefined ? [] : [error])
-  )
-  return { preservedBranch: { branchName, ...(branchHead ? { head: branchHead } : {}), reason } }
-}
-
-function createBranchCleanupGit(
-  repoPath: string,
-  options: GitWorktreeExecOptions
-): GitBranchCleanupExec {
-  const quarantine = createLocalGitObjectQuarantine(repoPath, options)
-  return (args: string[], execOptions?: GitBranchCleanupExecOptions) => {
-    const run = (env: NodeJS.ProcessEnv | undefined) =>
-      gitExecFileAsync(args, {
-        ...gitExecOptions(repoPath, options),
-        ...(execOptions?.stdin !== undefined ? { stdin: execOptions.stdin } : {}),
-        ...(env ? { env } : {})
-      })
-    return execOptions?.discardWrittenObjects ? quarantine.run(run) : run(undefined)
-  }
-}
-
-async function isCommitMergedInto(
-  runGit: GitBranchCleanupExec,
-  commit: string,
-  targetRef: string
-): Promise<boolean> {
-  try {
-    await runGit(['merge-base', '--is-ancestor', commit, targetRef])
-    return true
-  } catch {
-    // Exit 1 is "not an ancestor"; any other failure (a missing ref) proves nothing either.
-    return false
-  }
 }
 
 async function deleteLocalBranchAfterWorktreeRemoval(
@@ -142,15 +151,7 @@ async function deleteLocalBranchAfterWorktreeRemoval(
 }
 
 function isBlockedByWorktree(error: unknown): boolean {
-  return error instanceof LocalBranchCheckedOutError || isBranchCheckedOutInWorktreeError(error)
-}
-
-/** The branch is checked out or reserved by a worktree, so `forceDeleteLocalBranch` left it. */
-class LocalBranchCheckedOutError extends Error {
-  constructor(branchName: string) {
-    super(`Local branch "${branchName}" is checked out in another worktree.`)
-    this.name = 'LocalBranchCheckedOutError'
-  }
+  return error instanceof BranchCheckedOutError || isBranchCheckedOutInWorktreeError(error)
 }
 
 async function deleteSquashMergedBranch(
@@ -160,7 +161,7 @@ async function deleteSquashMergedBranch(
   defaultRef: string,
   runGit: GitBranchCleanupExec,
   options: GitWorktreeExecOptions
-): Promise<'deleted' | 'unmerged' | 'delete_failed'> {
+): Promise<'deleted' | 'unmerged' | 'delete_failed' | 'checked-out'> {
   if (!branchHead) {
     return 'unmerged'
   }
@@ -183,6 +184,9 @@ async function deleteSquashMergedBranch(
     )
     return 'deleted'
   } catch (error) {
+    if (isBlockedByWorktree(error)) {
+      return 'checked-out'
+    }
     // Why: worktree is already gone; a raced branch cleanup should degrade to preserved-branch recovery, not fail delete.
     console.warn(
       `[git] Failed to delete already-merged local branch "${branchName}" after removing worktree`,
@@ -211,13 +215,13 @@ export async function forceDeleteLocalBranch(
     )
   }
   if (await isLocalBranchCheckedOut(repoPath, branchName, runGit, options)) {
-    throw new LocalBranchCheckedOutError(branchName)
+    throw new BranchCheckedOutError(branchName)
   }
   // Compare-and-delete prevents stale actions from deleting a branch that moved.
   try {
-    // Wait out packed-refs rewrites instead of killing the pack.
+    // Wait out packed-refs rewrites instead of killing the pack; --no-deref never deletes a symref target.
     await withRepoRefMaintenancePaused('branch-delete', () =>
-      runGit(['update-ref', '-d', `refs/heads/${branchName}`, expectedHead], repoPath)
+      runGit(['update-ref', '--no-deref', '-d', `refs/heads/${branchName}`, expectedHead], repoPath)
     )
   } catch {
     throw new Error(
@@ -226,11 +230,18 @@ export async function forceDeleteLocalBranch(
   }
   try {
     if (await isLocalBranchCheckedOut(repoPath, branchName, runGit, options)) {
-      throw new LocalBranchCheckedOutError(branchName)
+      throw new BranchCheckedOutError(branchName)
     }
   } catch (error) {
     try {
-      await runGit(['update-ref', `refs/heads/${branchName}`, expectedHead, ''], repoPath)
+      const restoreArgs = ['update-ref', '--no-deref', `refs/heads/${branchName}`, expectedHead, '']
+      // Omit caller abort signal so a mid-flight cancellation cannot strand the deleted ref.
+      await (options.signal
+        ? gitExecFileAsync(
+            restoreArgs,
+            gitExecOptions(repoPath, options.wslDistro ? { wslDistro: options.wslDistro } : {})
+          )
+        : runGit(restoreArgs, repoPath))
     } catch (restoreError) {
       console.warn(
         `[git] Failed to restore local branch "${branchName}" after concurrent checkout`,
