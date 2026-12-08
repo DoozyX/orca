@@ -13,6 +13,7 @@ import { computerUseErrorRecoveryData } from '../../../../shared/computer/comput
 import { errorResponse, mapEmulatorError, mapRuntimeError } from './rpc-response'
 import { PluginHookDeniedError } from '../../../plugins/hooks/plugin-hook-dispatch'
 import { withEffectFreeRefusal } from './effect-free-refusal'
+import { missingAppChunkResponse } from './missing-app-chunk'
 
 export function invalidArgumentResponse(
   request: RpcRequest,
@@ -53,6 +54,11 @@ function mapErrorByKind(request: RpcRequest, meta: RpcEnvelopeMeta, error: unkno
   if (error instanceof PluginHookDeniedError) {
     // Final, not transient: a retry sends the same refused action.
     return errorResponse(request.id, meta, error.code, error.message, error.data)
+  }
+  // Checked before the browser and emulator mappers, which would pass the raw ENOENT code through.
+  const missingChunk = missingAppChunkResponse(request.id, meta, error)
+  if (missingChunk) {
+    return missingChunk
   }
   if (request.method.startsWith('browser.')) {
     return mapBrowserError(request.id, meta, error)
