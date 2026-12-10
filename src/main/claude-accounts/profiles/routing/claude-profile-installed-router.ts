@@ -38,6 +38,19 @@ export function getClaudeWslProfileRouter(): ClaudeWslProfileRouter | undefined 
   return installedWsl
 }
 
+/** A restart relaunches such a workspace on its own account, so a global switch cannot move it. */
+export function claudeWorkspaceKeepsAssignedAccount(workspaceId: string): boolean {
+  if (!installed) {
+    return false
+  }
+  try {
+    return installed.assignsAccount(workspaceId)
+  } catch {
+    // Unloaded catalog: the assignment is unknown, so leave the pane running.
+    return true
+  }
+}
+
 /** A local or WSL pane's env with the routed account's pointer added; SSH panes keep theirs. */
 export function withClaudeProfileTerminalEnv<Env extends Record<string, string> | undefined>(
   env: Env,

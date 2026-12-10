@@ -23,6 +23,7 @@ export abstract class AgentHookServerStatusRowMutation extends AgentHookServerSt
       rooted: _rooted,
       liftRestartTokenFence,
       restatesRow: _restatesRow,
+      endedByUser: _endedByUser,
       ...payload
     } = event
     return { authorityRestartId, codexRosterAuthority, liftRestartTokenFence, payload }

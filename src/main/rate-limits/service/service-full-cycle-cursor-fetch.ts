@@ -3,10 +3,12 @@ import {
   settleSiblingProviderFetch,
   type SettledProviderResult
 } from './service-sibling-provider-result'
+import type { StartFullCycleProviderFetchesArgs } from './service-full-cycle-fetchers'
 
 type CursorUsageFetchArgs = {
   cursorDisabled: boolean
   force?: boolean
+  networkProxySettings: StartFullCycleProviderFetchesArgs['networkProxySettings']
   onCursorAuthConfigured: (configured: boolean) => void
 }
 
@@ -22,17 +24,20 @@ export function startCursorUsageFetch(
           import('../providers/cursor/cursor-auth'),
           import('../providers/cursor/cursor-fetcher')
         ]).then(async ([{ readCursorAuthSession }, { fetchCursorRateLimits }]) => {
-          if (cursorSignal.aborted) {
-            return providerDisabledUsageSnapshot('cursor')
-          }
-          const authReadResult = await readCursorAuthSession({
-            retryLinuxKeyringError: args.force === true
-          })
-          if (cursorSignal.aborted) {
+          const retryLinuxKeyringError = args.force === true
+          const authReadResult = cursorSignal.aborted
+            ? null
+            : await readCursorAuthSession({ retryLinuxKeyringError })
+          if (!authReadResult || cursorSignal.aborted) {
             return providerDisabledUsageSnapshot('cursor')
           }
           args.onCursorAuthConfigured(authReadResult.status === 'ok')
-          return fetchCursorRateLimits({ signal: cursorSignal, authReadResult })
+          return fetchCursorRateLimits({
+            signal: cursorSignal,
+            authReadResult,
+            networkProxySettings: args.networkProxySettings,
+            retryLinuxKeyringError
+          })
         })
   )
 }

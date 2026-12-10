@@ -23,10 +23,7 @@ import {
 } from '../../../../../../shared/sidebar-list/cross-host-project-group-merge'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import { getFolderWorkspaceLaneKey } from '../../../../../../shared/sidebar-list/folders/folder-workspace-lanes'
-import {
-  getSectionGroupBy,
-  type WorktreeGroupBy
-} from '../../../../../../shared/sidebar-list/row-types'
+import type { WorktreeGroupBy } from '../../../../../../shared/sidebar-list/row-types'
 import {
   getFolderWorkspaceHostId,
   getFolderWorkspaceProjectGroupHostId
@@ -131,11 +128,10 @@ export function getFolderWorkspaceRevealGroupKeys(
   const owningGroup = folderWorkspace.projectGroupId
     ? findProjectGroupByHost(groupHostIndex, folderWorkspace.projectGroupId, groupHostId)
     : undefined
-  const laneGroupBy = options?.groupBy ? getSectionGroupBy(options.groupBy) : undefined
-  if (options && laneGroupBy && laneGroupBy !== 'repo' && owningGroup) {
+  if (options?.groupBy && options.groupBy !== 'repo' && owningGroup) {
     const laneKey = getFolderWorkspaceLaneKey(
       { folderWorkspace, projectGroup: owningGroup },
-      laneGroupBy,
+      options.groupBy,
       options.workspaceStatuses ?? []
     )
     keys.push(
@@ -147,7 +143,7 @@ export function getFolderWorkspaceRevealGroupKeys(
         : laneKey
     )
   }
-  if (owningGroup && options?.defaultHostId && options.groupBy === 'host') {
+  if (owningGroup && options?.defaultHostId) {
     keys.push(
       `host:${getFolderWorkspaceHostId(folderWorkspace, owningGroup, options.defaultHostId)}`
     )

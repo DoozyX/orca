@@ -128,7 +128,8 @@ export type StartFullCycleProviderFetchesArgs = {
   openCodeGoCookie: string
   openCodeGoWorkspaceIdOverride: string
   onOpenCodeGoApiKeyResolved: (resolution: OpenCodeGoApiKeyResolution) => void
-  fetchKimi: () => Promise<ProviderRateLimits>
+  kimiDisabled: boolean
+  fetchKimi: (signal: AbortSignal) => Promise<ProviderRateLimits>
   miniMaxDisabled: boolean
   miniMaxConfigResult: MiniMaxResolvedConfig
   grokDisabled: boolean
@@ -175,6 +176,7 @@ export function startFullCycleProviderFetches(
   const ompSignal = boundSignal('omp')
   const codexSignal = boundSignal('codex')
   const opencodeSignal = boundSignal('opencode-go')
+  const kimiSignal = boundSignal('kimi')
   const miniMaxSignal = boundSignal('minimax')
 
   const cursorResultPromise = startCursorUsageFetch(args, cursorSignal)
@@ -281,7 +283,9 @@ export function startFullCycleProviderFetches(
                   signal: opencodeSignal
                 })
         ),
-    args.fetchKimi(),
+    args.kimiDisabled
+      ? Promise.resolve(providerDisabledUsageSnapshot('kimi'))
+      : args.fetchKimi(kimiSignal),
     args.miniMaxDisabled
       ? Promise.resolve(providerDisabledUsageSnapshot('minimax'))
       : args.miniMaxConfigResult.error

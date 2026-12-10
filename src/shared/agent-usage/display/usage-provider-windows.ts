@@ -1,6 +1,7 @@
 import type {
   PrepaidAccountBalance,
   ProviderRateLimits,
+  RateLimitBucket,
   RateLimitWindow
 } from '../rate-limits/rate-limit-types'
 
@@ -19,7 +20,7 @@ type ProviderUsageWindows = {
 }
 
 export type UsageWindowSection =
-  | { kind: 'bucket'; name: string; window: RateLimitWindow }
+  | { kind: 'bucket'; name: string; window: RateLimitBucket }
   | {
       kind: 'session' | 'weekly' | 'fableWeekly' | 'monthly' | 'daily' | 'plan' | 'mcp'
       window: RateLimitWindow | null

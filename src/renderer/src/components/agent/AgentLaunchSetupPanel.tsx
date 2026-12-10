@@ -2,22 +2,24 @@ import { useRef, useState, type ReactNode, type Ref } from 'react'
 import { createPortal } from 'react-dom'
 import { AgentLaunchTextModelDefault } from './AgentLaunchTextModelDefault'
 import { AgentPickerModelRow } from './AgentPickerModelRow'
-import { agentLaunchSetupModelRows } from './agent-launch-setup-option-rows'
-import { useAgentLaunchSetupState } from './agent-launch-setup-state'
+import {
+  agentLaunchSetupModelFilter,
+  agentLaunchSetupModelRows
+} from './agent-launch-setup-option-rows'
+import { useAgentLaunchSetupState, useDemandSetupModelEfforts } from './agent-launch-setup-state'
 import { useSetupModelHighlight } from './use-setup-model-highlight'
 import { AgentPickerLegacyModelsToggle } from './AgentPickerLegacyModelsToggle'
 import { useLegacyModelsExpanded } from './use-legacy-models-expanded'
 import { AgentLaunchInstallPrompt } from './AgentLaunchInstallPrompt'
 import { AgentLaunchSetupSearchInput } from './AgentLaunchSetupSearchInput'
+import { useScrollRevealScrollbar } from './agent-picker-rail-scroll'
 import { offeredSurface } from './AgentLaunchOpenIn'
 import { AgentPickerCatalogStatus } from './AgentPickerCatalogStatus'
 import {
   AgentPickerChoiceRows,
   AgentPickerSearchResults,
-  choiceMatches,
   focusSetupSearch,
-  setupRowKey,
-  useReportAgentSearchMatches,
+  useAgentPickerSearch,
   type AgentLaunchSetupSearch
 } from './agent-picker-search-rows'
 import { Command, CommandList, CommandEmpty, CommandGroup } from '@/components/ui/command'
@@ -36,10 +38,6 @@ import {
   type AgentPickerEdit
 } from '../../../../shared/agent-launch/picker/agent-launch-picker-edits'
 import { agentPickerCatalogAuthoritative } from '../../../../shared/agent-launch/picker/agent-launch-picker-authority'
-import {
-  filterAgentPickerEntries,
-  searchAgentPickerModels
-} from '../../../../shared/agent-launch/picker/agent-launch-picker-search'
 import type {
   AgentPickerDraft,
   AgentPickerEntry,
@@ -74,6 +72,7 @@ export type AgentLaunchSetupPanelProps = {
   searchSlot?: HTMLElement | null
   /** Select mode: a column right of the models that takes effort and speed out of the footer. */
   effortSlot?: HTMLElement | null
+  effortDefault?: boolean
   /** Row and search bar density; `switcher` matches the in-chat switcher mock. */
   density?: 'model' | 'switcher'
 }
@@ -100,6 +99,7 @@ export function AgentLaunchSetupPanel({
   frame = unframed,
   searchSlot,
   effortSlot,
+  effortDefault = true,
   density = 'model'
 }: AgentLaunchSetupPanelProps) {
   const isSwitcher = density === 'switcher'
@@ -130,25 +130,13 @@ export function AgentLaunchSetupPanel({
     setModelQuery(query)
     onSearchQueryChange?.(query)
   }
-  const state = useAgentLaunchSetupState(entry, draft, disabled)
+  const state = useAgentLaunchSetupState(entry, draft, disabled, effortDefault)
   const { models, currentModel, hasModels, catalogPending, catalogMessage, modelInArguments } =
     state
+  useDemandSetupModelEfforts(entry, currentModel)
   const installed = entry.surfaces.length > 0
-  const searching = Boolean(search && modelQuery.trim())
-  const results = searching && search ? searchAgentPickerModels(search.entries, modelQuery) : []
-  const agentResults =
-    searching && search && !search.modelsOnly
-      ? filterAgentPickerEntries(search.entries, modelQuery).filter(
-          (candidate) => candidate.surfaces.length > 0
-        )
-      : []
-  useReportAgentSearchMatches(results, agentResults, search?.onMatches)
-  const choices = search?.choices ?? []
-  const choiceResults = searching
-    ? [...(search?.searchChoices ?? []), ...choices].filter((choice) =>
-        choiceMatches(choice, modelQuery)
-      )
-    : []
+  const { searching, results, agentResults, choices, choiceResults, startKey } =
+    useAgentPickerSearch(search, modelQuery)
   const choiceList = useRef<HTMLDivElement>(null)
   const [legacyExpanded, toggleLegacy] = useLegacyModelsExpanded(
     models.some((model) => model.id === currentModel && model.isLegacy)
@@ -161,17 +149,10 @@ export function AgentLaunchSetupPanel({
     modelInArguments
   )
   const modelList = useRef<HTMLDivElement>(null)
-  const resultStart = results.find(
-    (setup) =>
-      setup.entry.agent === search?.current?.agent && setup.model.id === search.current.model
-  )
+  const listScrollReveal = useScrollRevealScrollbar()
   const highlight = useSetupModelHighlight(
     modelList,
-    searching
-      ? !agentResults.length && resultStart
-        ? setupRowKey(resultStart)
-        : undefined
-      : modelRows.start,
+    searching ? startKey : modelRows.start,
     searching ? '' : modelQuery,
     models.length,
     searching
@@ -192,6 +173,7 @@ export function AgentLaunchSetupPanel({
         value={model.id}
         label={model.label}
         detail={modelRows.details.get(model.id)}
+        legacy={Boolean(modelQuery.trim() && model.legacy)}
         current={current}
         disabled={state.modelDisabled}
         onSelect={() => model.unlisted || pickModel({ kind: 'choice', patch: { model: model.id } })}
@@ -222,7 +204,7 @@ export function AgentLaunchSetupPanel({
       className={`flex w-full flex-col ${frame === unframed ? 'min-h-0' : 'shrink-0'}`}
       data-agent-launch-setup=""
       onKeyDownCapture={(event) => {
-        if (isScreenSubmitShortcut(event)) {
+        if (mode === 'launch' && isScreenSubmitShortcut(event)) {
           event.preventDefault()
           event.stopPropagation()
           const alternate = entry.surfaces.find((surface) => surface !== enterSurface)
@@ -250,6 +232,7 @@ export function AgentLaunchSetupPanel({
           surface="inline"
           density={density}
           shouldFilter={!search}
+          filter={search ? undefined : agentLaunchSetupModelFilter}
           ref={modelList}
           {...highlight.command}
           onPointerDownCapture={() => {
@@ -301,7 +284,11 @@ export function AgentLaunchSetupPanel({
           {!installed && !searching ? (
             <AgentLaunchInstallPrompt entry={entry} />
           ) : (
-            <CommandList className="max-h-56 min-h-0 scroll-py-0" data-focus-behavior="page">
+            <CommandList
+              {...listScrollReveal}
+              className="max-h-56 min-h-0 scroll-py-0"
+              data-focus-behavior="page"
+            >
               {!searching && !catalogBannerOutsideList ? catalogStatus : null}
               {searching && !results.length && !agentResults.length && !choiceResults.length ? (
                 <div
@@ -328,9 +315,21 @@ export function AgentLaunchSetupPanel({
                     current={search?.current}
                     disabled={disabled}
                     query={modelQuery}
-                    showLegacyTag={isSwitcher}
-                    onPick={(setup) => search?.onPick(setup, takeEnterPick())}
-                    onPickAgent={(candidate) => search?.onPickAgent(candidate, takeEnterPick())}
+                    showLegacyTag
+                    onPick={(setup) => {
+                      const close = takeEnterPick()
+                      if (!close) {
+                        updateModelQuery('')
+                      }
+                      search?.onPick(setup, close)
+                    }}
+                    onPickAgent={(candidate) => {
+                      const close = takeEnterPick()
+                      if (!close) {
+                        updateModelQuery('')
+                      }
+                      search?.onPickAgent(candidate, close)
+                    }}
                   />
                 ) : (
                   <>

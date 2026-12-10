@@ -75,7 +75,6 @@ export function renderWorktreeSectionHeaderRow(
       ? (row.anchorRepo ?? row.repo)
       : getHeaderDragRepo(row)
     : undefined
-  const projectIdForHeader = headerRepo?.id
   const projectGroupIdForHeader =
     isProjectGroupHeader && !row.repo && typeof row.projectGroup?.id === 'string'
       ? row.projectGroup.id
@@ -108,7 +107,7 @@ export function renderWorktreeSectionHeaderRow(
     : undefined
   const isDraggableRepoHeader = Boolean(
     headerDrag.canReorderRepoHeaders &&
-    projectIdForHeader &&
+    headerRepo &&
     repoHeaderBucketKey &&
     (rootProjectHeaderCount !== undefined
       ? rootProjectHeaderCount > 1
@@ -124,8 +123,7 @@ export function renderWorktreeSectionHeaderRow(
           0) > 1)
   )
   const isDraggingThis =
-    headerDrag.canReorderRepoHeaders &&
-    headerDrag.repoDrag.state.draggingRepoId === projectIdForHeader
+    headerDrag.canReorderRepoHeaders && headerDrag.repoDrag.state.draggingRepoId === headerRepo?.id
   const isDraggingThisProjectGroup =
     headerDrag.canReorderProjectGroupHeaders &&
     headerDrag.projectGroupDrag.state.draggingGroupId === projectGroupDragIdForHeader
@@ -223,13 +221,11 @@ export function renderWorktreeSectionHeaderRow(
                 )
               : undefined
           }
-          data-repo-header-id={projectIdForHeader}
+          data-repo-header-id={headerRepo?.id}
           data-repo-header-index={repoHeaderIndex}
           data-repo-header-bucket={repoHeaderBucketKey}
           data-repo-header-section-end={
-            projectIdForHeader
-              ? headerDrag.repoHeaderSectionEndByRepoId.get(projectIdForHeader)
-              : undefined
+            headerRepo ? headerDrag.repoHeaderSectionEndByRepoId.get(headerRepo.id) : undefined
           }
           // Padding remains a drag handle; only the title shows grab so action buttons never inherit it.
           data-repo-header-drag-handle={isDraggableRepoHeader ? '' : undefined}
@@ -405,6 +401,7 @@ export function renderWorktreeSectionHeaderRow(
                   repo={row.repo}
                   label={label}
                   pinHost={isSingleHostProjectHeader(row)}
+                  hostLocalized={row.hostId !== undefined}
                   onCreateForRepo={ctx.projectActions.onCreateForRepo}
                 />
               ) : null}

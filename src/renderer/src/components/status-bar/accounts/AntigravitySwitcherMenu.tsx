@@ -29,12 +29,16 @@ import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-
 import { hasUsageData } from '../../../../../shared/agent-usage/display/usage-provider-windows'
 import { InlineUsageSkeleton } from '../usage/InlineProviderUsage'
 import { formatTimeAgo } from '../usage/provider-usage-panel'
+import { formatResetCreditExpiry } from '../usage/usage-reset-credit-expiry'
 import { ProviderDetailsMenu } from '../usage/ProviderDetailsMenu'
 import type { OwnerUsageRateLimits } from '../usage/use-owner-usage-rate-limits'
 import { AccountSwitchSection } from './AccountSwitchList'
 import { AccountSwitchRowItem } from './AccountSwitchRowItem'
 import { AccountUsageGauge } from './AccountUsageGauge'
+import { CodexResetCredits } from './CodexResetCredits'
 import { getAccountOwnerKey } from './owner-account-rows'
+
+const noop = (): void => {}
 
 type AntigravitySwitcherProps = {
   antigravity: ProviderRateLimits
@@ -330,6 +334,23 @@ function AntigravitySwitcherForOwner({
     )
   }
 
+  const resetCreditCount = antigravity.rateLimitResetCredits?.availableCount ?? 0
+  const resetCreditsFooter =
+    resetCreditCount > 0 ? (
+      <CodexResetCredits
+        unsupportedRuntime="antigravity"
+        resetCreditCount={resetCreditCount}
+        resetCreditExpiry={formatResetCreditExpiry(
+          antigravity.rateLimitResetCredits?.nextExpiresAt,
+          resetCreditCount,
+          t
+        )}
+        canRedeemReset={false}
+        isRedeemingReset={false}
+        onReset={noop}
+      />
+    ) : null
+
   return (
     <ProviderDetailsMenu
       provider={antigravity}
@@ -342,13 +363,18 @@ function AntigravitySwitcherForOwner({
       variant="account"
       accountLabel={accountLabel}
       panelFooter={
-        changed ? (
-          <p className="text-[11px] text-muted-foreground">
-            {t(
-              'accounts.antigravity.changed',
-              'The native account changed. Select a saved account again before launching agy.'
-            )}
-          </p>
+        changed || resetCreditsFooter ? (
+          <div className="space-y-2">
+            {resetCreditsFooter}
+            {changed ? (
+              <p className="text-[11px] text-muted-foreground">
+                {t(
+                  'accounts.antigravity.changed',
+                  'The native account changed. Select a saved account again before launching agy.'
+                )}
+              </p>
+            ) : null}
+          </div>
         ) : undefined
       }
       open={open}

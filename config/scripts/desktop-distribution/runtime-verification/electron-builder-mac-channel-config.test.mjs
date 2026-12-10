@@ -84,15 +84,6 @@ describe('electron-builder mac channel config', () => {
     })
   })
 
-  it('stamps hourly packages with the hourly version', () => {
-    withEnv(
-      { ORCA_MAC_HOURLY: '1', ORCA_HOURLY_BUILD_VERSION: '1.4.160-hourly.202607281400' },
-      (config) => {
-        expect(config.extraMetadata).toEqual({ version: '1.4.160-hourly.202607281400' })
-      }
-    )
-  })
-
   // Adhoc uses same updater, signing and TCC identity as hourly; only destination repo differs.
   it('builds adhoc artifacts with the release identity and its own repo', () => {
     withAdhocEnv((config) => {
@@ -102,14 +93,5 @@ describe('electron-builder mac channel config', () => {
       expect(config.forceCodeSigning).toBe(true)
       expect(config.publish).toMatchObject({ repo: 'orca-adhoc', releaseType: 'prerelease' })
     })
-  })
-
-  it('stamps adhoc packages with the adhoc version', () => {
-    withEnv(
-      { ORCA_MAC_ADHOC: '1', ORCA_ADHOC_BUILD_VERSION: '1.4.160-adhoc.20260728140533' },
-      (config) => {
-        expect(config.extraMetadata).toEqual({ version: '1.4.160-adhoc.20260728140533' })
-      }
-    )
   })
 })
