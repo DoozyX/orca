@@ -1,0 +1,5 @@
+{
+  // Why: these .mjs files are in the Vite config graph; unclaimed, tsconfig discovery climbs into a parent checkout.
+  "compilerOptions": { "allowJs": true, "noEmit": true },
+  "include": ["*.mjs"]
+}
