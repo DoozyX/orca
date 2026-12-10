@@ -8,6 +8,7 @@ import {
 
 function paneIn(worktreeId: string) {
   const pty = { connected: true, connectionId: null, ptyId: 'pty', worktreeId }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: paneForKey reads only these members
   const runtime = {
     getPtyRecordForPaneKey: () => pty,
     claudePaneOf: () => ({ pty, session: { key: 'session_id', id: 's' } }),

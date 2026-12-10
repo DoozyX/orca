@@ -477,12 +477,14 @@ describe('dedicated bot worktree qualification and human-only fast path', () => 
           if (forbidRemove) {
             throw new Error('must not remove after mutation')
           }
+          // The fork compare-and-deletes against the head captured before removal.
+          const head = git(wt.worktreePath, ['rev-parse', 'HEAD'])
           git(wt.repo.path, ['worktree', 'remove', wt.worktreePath])
           return branch
             ? deleteBranchAfterWorktreeRemoval(
                 wt.repo.path,
                 branch.replace(/^refs\/heads\//, ''),
-                settledHead,
+                head,
                 {}
               )
             : {}
